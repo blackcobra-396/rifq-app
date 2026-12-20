@@ -26,6 +26,7 @@ import type { Lang, PrayerName, PrayerStatus, RifqData } from "./types";
 import { translations, t } from "./i18n";
 import { adhkar } from "./content";
 import { hadiths } from "./hadiths";
+import { hadithI18n, adhkarSourceI18n } from "./hadiths-i18n";
 import {
   fetchPage,
   fetchVerseDetail,
@@ -56,6 +57,11 @@ import type { PrayerTimes } from "./types";
 
 type Tab = "today" | "adhkar" | "library" | "tasbih" | "settings";
 const prayers: PrayerName[] = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
+const prayerNames: Record<Lang, Record<PrayerName, string>> = {
+  fr: { Fajr: "Fajr", Dhuhr: "Dhuhr", Asr: "Asr", Maghrib: "Maghrib", Isha: "Isha" },
+  en: { Fajr: "Fajr", Dhuhr: "Dhuhr", Asr: "Asr", Maghrib: "Maghrib", Isha: "Isha" },
+  ar: { Fajr: "الفجر", Dhuhr: "الظهر", Asr: "العصر", Maghrib: "المغرب", Isha: "العشاء" },
+};
 const phrases = [
   { id: "SubhanAllah", ar: "سُبْحَانَ اللَّهِ", tr: "SubḥānAllāh" },
   { id: "Alhamdulillah", ar: "الْحَمْدُ لِلَّهِ", tr: "Alḥamdu lillāh" },
@@ -148,6 +154,35 @@ export default function App() {
   const tr = (key: keyof typeof translations.fr) => t(lang, key);
   const update = (patch: Partial<RifqData>) =>
     setData((d) => (d ? { ...d, ...patch } : d));
+  // Changer la langue change TOUT : interface, hadiths, Coran, réglages,
+  // et les notifications/adhan sont reprogrammés dans la nouvelle langue.
+  const changeLanguage = (next: Lang) => {
+    update({ language: next });
+    setNotice("");
+    (async () => {
+      try {
+        const granted = await requestNotificationPermission();
+        if (!granted) return;
+        if (data.city.trim()) {
+          const days = await fetchNextSevenDays(
+            data.city, data.country, data.calculationMethod, data.asrSchool,
+          );
+          await schedulePrayerReminders(next, days, data.reminders, data.adhan);
+        } else if (data.latitude != null && data.longitude != null) {
+          const days = await fetchNextSevenDaysByCoords(
+            data.latitude, data.longitude, data.calculationMethod, data.asrSchool,
+          );
+          await schedulePrayerReminders(next, days, data.reminders, data.adhan);
+        } else {
+          await scheduleDailyReminders(
+            next, data.reminders.morning, data.reminders.evening, data.reminders.daytime,
+          );
+        }
+      } catch {
+        // Les notifications seront reprogrammées au prochain réglage.
+      }
+    })();
+  };
   const setPrayer = (name: PrayerName, status: PrayerStatus) => {
     setData((d) =>
       d
@@ -376,7 +411,7 @@ export default function App() {
         <select
           aria-label={tr("language")}
           value={lang}
-          onChange={(e) => update({ language: e.target.value as Lang })}
+          onChange={(e) => changeLanguage(e.target.value as Lang)}
         >
           <option value="fr">FR</option>
           <option value="en">EN</option>
@@ -414,10 +449,10 @@ export default function App() {
               {prayers.map((p, i) => (
                 <div className="prayer-row" key={p}>
                   <div className="prayer-symbol">
-                    {["ف", "ظ", "ع", "م", "ع"][i]}
+                    {lang === "ar" ? ["ف", "ظ", "ع", "م", "ع"][i] : prayerNames[lang][p][0]}
                   </div>
                   <div className="prayer-name">
-                    <strong>{p}</strong>
+                    <strong>{prayerNames[lang][p]}</strong>
                     <small>
                       {visibleTimes?.[p] ? `${visibleTimes[p]} · ` : ""}
                       {tr(
@@ -460,10 +495,10 @@ export default function App() {
                 <div>
                   <strong>
                     {lang === "fr"
-                      ? `Prochaine prière : ${nextPrayer(visibleTimes)!.name} à ${nextPrayer(visibleTimes)!.time}`
+                      ? `Prochaine prière : ${prayerNames[lang][nextPrayer(visibleTimes)!.name]} à ${nextPrayer(visibleTimes)!.time}`
                       : lang === "ar"
-                        ? `الصلاة القادمة: ${nextPrayer(visibleTimes)!.name} على ${nextPrayer(visibleTimes)!.time}`
-                        : `Next prayer: ${nextPrayer(visibleTimes)!.name} at ${nextPrayer(visibleTimes)!.time}`}
+                        ? `الصلاة القادمة: ${prayerNames[lang][nextPrayer(visibleTimes)!.name]} على ${nextPrayer(visibleTimes)!.time}`
+                        : `Next prayer: ${prayerNames[lang][nextPrayer(visibleTimes)!.name]} at ${nextPrayer(visibleTimes)!.time}`}
                   </strong>
                   <small>
                     {data.adhan[nextPrayer(visibleTimes)!.name]
@@ -547,7 +582,7 @@ export default function App() {
           <section>
             <div className="section-head">
               <div>
-                <p className="eyebrow">أذكار الصباح والمساء</p>
+                <p className="eyebrow">{lang === "ar" ? "أذكار الصباح والمساء" : lang === "en" ? "Morning & evening adhkar" : "Adhkâr du matin et du soir"}</p>
                 <h2>{tr("adhkar")}</h2>
               </div>
             </div>
@@ -589,7 +624,7 @@ export default function App() {
         )}
         {tab === "library" && (
           <section>
-            <p className="eyebrow">العلم والذكر</p>
+            <p className="eyebrow">{lang === "ar" ? "العلم والذكر" : lang === "en" ? "Knowledge & remembrance" : "Science et rappel"}</p>
             <h2>{tr("library")}</h2>
             <div className="segmented">
               <button
@@ -618,10 +653,10 @@ export default function App() {
               <>
                 <p className="muted">
                   {lang === "fr"
-                    ? `${hadiths.length} hadiths authentiques avec recueil et numéro. Touche un hadith pour l’explication phrase par phrase en arabe et en français (شرح مبسط, explication simplifiée du sens).`
+                    ? `${hadiths.length} hadiths authentiques avec recueil et numéro. Touche un hadith pour l’explication phrase par phrase dans ta langue (explication simplifiée du sens).`
                     : lang === "ar"
-                      ? `${hadiths.length} حديثاً صحيحاً مع المصدر والرقم. اضغط على الحديث لعرض الشرح المبسط جملة جملة بالعربية والفرنسية.`
-                      : `${hadiths.length} authentic hadiths with collection and number. Tap a hadith for the phrase-by-phrase explanation in Arabic and French.`}
+                      ? `${hadiths.length} حديثاً صحيحاً مع المصدر والرقم. اضغط على الحديث لعرض الشرح المبسط جملة جملة.`
+                      : `${hadiths.length} authentic hadiths with collection and number. Tap a hadith for the phrase-by-phrase explanation in your language.`}
                 </p>
                 <div className="filter-row">
                   {(
@@ -660,30 +695,48 @@ export default function App() {
                                 : "Matin"
                             : tr(h.category as any)}
                         </span>
-                        <strong>{lang === "ar" ? h.titleAr : h.titleFr}</strong>
+                        <strong>{lang === "ar" ? h.titleAr : lang === "en" ? (hadithI18n[h.id]?.titleEn ?? h.titleFr) : h.titleFr}</strong>
                         <span>{openHadith === h.id ? "−" : "+"}</span>
                       </button>
                       <p className="arabic" dir="rtl">
                         {h.arabic}
                       </p>
-                      <p>{lang === "ar" ? h.titleAr : lang === "en" ? h.en : h.fr}</p>
+                      {lang !== "ar" && <p>{lang === "en" ? h.en : h.fr}</p>}
                       {openHadith === h.id && (
                         <div className="segments">
                           <p className="eyebrow">
                             {lang === "ar"
                               ? "الشرح المبسط جملة جملة"
-                              : "Explication phrase par phrase · الشرح المبسط"}
+                              : lang === "en"
+                                ? "Phrase-by-phrase explanation"
+                                : "Explication phrase par phrase"}
                           </p>
                           {h.segments.map((seg, i) => (
                             <div className="segment" key={i}>
                               <p className="arabic segment-ar" dir="rtl">
                                 {seg.ar}
                               </p>
-                              <p className="segment-fr">{seg.fr}</p>
-                              <p dir="rtl" className="segment-explain-ar">
-                                {seg.explainAr}
-                              </p>
-                              <p className="segment-explain-fr">{seg.explainFr}</p>
+                              {lang === "fr" && (
+                                <>
+                                  <p className="segment-fr">{seg.fr}</p>
+                                  <p className="segment-explain-fr">{seg.explainFr}</p>
+                                </>
+                              )}
+                              {lang === "en" && (
+                                <>
+                                  <p className="segment-fr">
+                                    {hadithI18n[h.id]?.segments[i]?.en ?? seg.fr}
+                                  </p>
+                                  <p className="segment-explain-fr">
+                                    {hadithI18n[h.id]?.segments[i]?.explainEn ?? seg.explainFr}
+                                  </p>
+                                </>
+                              )}
+                              {lang === "ar" && (
+                                <p dir="rtl" className="segment-explain-ar">
+                                  {seg.explainAr}
+                                </p>
+                              )}
                             </div>
                           ))}
                         </div>
@@ -691,7 +744,11 @@ export default function App() {
                       <small>
                         {tr("source")} :{" "}
                         <a href={h.sourceUrl} target="_blank" rel="noreferrer">
-                          {h.source}
+                          {lang === "ar"
+                            ? (hadithI18n[h.id]?.sourceAr ?? h.source)
+                            : lang === "en"
+                              ? (hadithI18n[h.id]?.sourceEn ?? h.source)
+                              : h.source}
                         </a>
                       </small>
                     </article>
@@ -721,10 +778,10 @@ export default function App() {
               <>
                 <p className="muted">
                   {lang === "fr"
-                    ? "Le Coran complet en 60 hizb, comme un vrai mushaf : glisse vers la droite pour la page suivante, vers la gauche pour revenir. Touche un verset, son sens s'affiche en bulle, en français et en anglais, avec le tafsir arabe al-Muyassar."
+                    ? "Le Coran complet en 60 hizb, comme un vrai mushaf : glisse vers la droite pour la page suivante, vers la gauche pour revenir. Touche un verset, son sens s'affiche en bulle dans ta langue."
                     : lang === "ar"
-                      ? "القرآن الكريم كاملاً في ستين حزباً، كمصحف حقيقي: اسحب يميناً للصفحة التالية ويساراً للسابقة. اضغط على أي آية فيظهر معناها في فقاعة بالفرنسية والإنجليزية مع التفسير الميسر."
-                      : "The complete Quran in 60 hizb, like a real mushaf: swipe right for the next page, left to go back. Tap any verse and its meaning appears in a bubble, in French and English, with the Arabic tafsir al-Muyassar."}
+                      ? "القرآن الكريم كاملاً في ستين حزباً، كمصحف حقيقي: اسحب يميناً للصفحة التالية ويساراً للسابقة. اضغط على أي آية فيظهر معناها في فقاعة مع التفسير الميسر."
+                      : "The complete Quran in 60 hizb, like a real mushaf: swipe right for the next page, left to go back. Tap any verse and its meaning appears in a bubble in your language."}
                 </p>
                 <div className="hizb-grid" role="list" aria-label="60 hizb">
                   {Array.from({ length: 60 }, (_, i) => i + 1).map((n) => (
@@ -848,7 +905,8 @@ export default function App() {
                       <div className="verse-bubble-tail" aria-hidden="true">💭</div>
                       <div className="verse-detail-head">
                         <strong>
-                          {selectedAyah.surahNameAr} · {selectedAyah.surahNameEn}{" "}
+                          {selectedAyah.surahNameAr}
+                          {lang !== "ar" ? ` · ${selectedAyah.surahNameEn}` : ""}{" "}
                           {selectedAyah.surah}:{selectedAyah.ayahInSurah}
                         </strong>
                         <button
@@ -893,7 +951,7 @@ export default function App() {
                       )}
                       {verseDetail && !detailLoading && (
                         <>
-                          {verseDetail.fr && (
+                          {lang === "fr" && verseDetail.fr && (
                             <>
                               <h3>🇫🇷 Sens en français</h3>
                               <p>{verseDetail.fr}</p>
@@ -905,7 +963,7 @@ export default function App() {
                               )}
                             </>
                           )}
-                          {verseDetail.en && (
+                          {lang === "en" && verseDetail.en && (
                             <>
                               <h3>🇬🇧 Meaning in English</h3>
                               <p>{verseDetail.en}</p>
@@ -917,7 +975,7 @@ export default function App() {
                               )}
                             </>
                           )}
-                          {verseDetail.tafsirAr && (
+                          {lang === "ar" && verseDetail.tafsirAr && (
                             <>
                               <h3 dir="rtl">التفسير الميسر</h3>
                               <p dir="rtl" className="tafsir-ar">
@@ -925,19 +983,24 @@ export default function App() {
                               </p>
                             </>
                           )}
-                          <p className="muted">
-                            {lang === "ar"
-                              ? "لا يوجد تفسير كامل حر الحقوق بالفرنسية والإنجليزية لكل الآيات، لذلك تعرض التطبيق الترجمتين الكاملتين مع ملاحظاتهما الرسمية والتفسير الميسر بالعربية، دون اختراع أي شرح."
-                              : "Il n’existe pas de tafsir complet libre de droits en français et en anglais pour les 6236 versets : l’application affiche les traductions complètes FR/EN avec leurs notes officielles et le tafsir arabe al-Muyassar, sans inventer d’explication."}
-                          </p>
+                          {lang !== "ar" && (
+                            <p className="muted">
+                              {lang === "en"
+                                ? "There is no complete rights-free tafsir in English for all 6236 verses: the app shows the complete translation with its official footnotes, without inventing any explanation."
+                                : "Il n’existe pas de tafsir complet libre de droits en français pour les 6236 versets : l’application affiche la traduction complète avec ses notes officielles, sans inventer d’explication."}
+                            </p>
+                          )}
                         </>
                       )}
                     </article>
                   </div>
                 )}
                 <p className="muted sources-note">
-                  {QURAN_SOURCES.arabic} {QURAN_SOURCES.french} {QURAN_SOURCES.english}{" "}
-                  {QURAN_SOURCES.tafsir}
+                  {lang === "ar"
+                    ? "النص العربي: مشروع تنزيل / مجمع الملك فهد عبر AlQuran Cloud. التفسير الميسر: مجمع الملك فهد."
+                    : lang === "en"
+                      ? `${QURAN_SOURCES.arabic} ${QURAN_SOURCES.english}`
+                      : `${QURAN_SOURCES.arabic} ${QURAN_SOURCES.french}`}
                 </p>
               </>
             )}
@@ -945,7 +1008,7 @@ export default function App() {
         )}
         {tab === "tasbih" && (
           <section className="tasbih-page">
-            <p className="eyebrow">سُبْحَانَ اللَّهِ</p>
+            <p className="eyebrow">{lang === "ar" ? "سُبْحَانَ اللَّهِ" : "SubḥānAllāh"}</p>
             <h2>{tr("tasbih")}</h2>
             <label className="field-label">{tr("choosePhrase")}</label>
             <select
@@ -1013,7 +1076,7 @@ export default function App() {
               <select
                 className="wide-select"
                 value={lang}
-                onChange={(e) => update({ language: e.target.value as Lang })}
+                onChange={(e) => changeLanguage(e.target.value as Lang)}
               >
                 <option value="fr">Français</option>
                 <option value="en">English</option>
@@ -1172,7 +1235,7 @@ export default function App() {
               {prayers.map((name) => (
                 <div className="reminder-row" key={name}>
                   <span>
-                    <Volume2 size={15} /> {name}
+                    <Volume2 size={15} /> {prayerNames[lang][name]}
                     {visibleTimes?.[name] ? ` · ${visibleTimes[name]}` : ""}
                   </span>
                   <label className="switch">
@@ -1347,12 +1410,16 @@ function DhikrCard({
       <p className="arabic" dir="rtl">
         {item.arabic}
       </p>
-      <p className="translit">{item.transliteration}</p>
+      {lang !== "ar" && <p className="translit">{item.transliteration}</p>}
       <p>{item[lang]}</p>
       <small>
-        Source :{" "}
+        {lang === "ar" ? "المصدر" : "Source"} :{" "}
         <a href={item.sourceUrl} target="_blank" rel="noreferrer">
-          {item.source}
+          {lang === "ar"
+            ? (adhkarSourceI18n[item.id]?.sourceAr ?? item.source)
+            : lang === "en"
+              ? (adhkarSourceI18n[item.id]?.sourceEn ?? item.source)
+              : item.source}
         </a>
       </small>
       <div className="repeat-controls">

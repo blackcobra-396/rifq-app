@@ -150,3 +150,14 @@ Sources reconnues uniquement, aucun texte inventé :
   densités + adaptative dans `resources/android-icons/`, injectées après
   `cap sync` par le hook `capacitor:sync:after`
   (`scripts/apply-android-icons.mjs`), car `android/` est généré en CI.
+
+## Langue unifiée FR / EN / AR
+
+Changer la langue change tout : interface, hadiths (titre, traduction,
+explication phrase par phrase et source dans la langue choisie ; traductions
+anglaises dans `src/hadiths-i18n.ts`), Coran (bulle du sens dans la langue
+choisie : français QuranEnc, anglais Saheeh International, arabe
+التفسير الميسر), réglages, noms des prières, et notifications/adhan
+reprogrammés dans la nouvelle langue. Le texte arabe du Coran et des
+hadiths reste toujours affiché, pour ceux qui veulent le lire, avec la
+traduction complète à côté pour ceux qui ne parlent pas arabe.
