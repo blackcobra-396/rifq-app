@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   Check,
@@ -26,7 +26,15 @@ import type { Lang, PrayerName, PrayerStatus, RifqData } from "./types";
 import { translations, t } from "./i18n";
 import { adhkar } from "./content";
 import { hadiths } from "./hadiths";
-import { fetchHizb, fetchVerseDetail, QURAN_SOURCES } from "./quran";
+import {
+  fetchPage,
+  fetchVerseDetail,
+  firstPageOfHizb,
+  JUZ_NAMES_AR,
+  toArabicDigits,
+  TOTAL_PAGES,
+  QURAN_SOURCES,
+} from "./quran";
 import type { QuranAyah, VerseDetail } from "./quran";
 import { playAdhan, stopAdhan } from "./adhan";
 import { Geolocation } from "@capacitor/geolocation";
@@ -70,11 +78,20 @@ export default function App() {
   const [hadithFilter, setHadithFilter] = useState<string>("all");
   const [openHadith, setOpenHadith] = useState<string | null>(null);
   const [hizb, setHizb] = useState(1);
+  const [page, setPage] = useState(1);
   const [ayahs, setAyahs] = useState<QuranAyah[]>([]);
   const [quranLoading, setQuranLoading] = useState(false);
+  const [slideDir, setSlideDir] = useState<"next" | "prev" | "">("");
+  // Couleurs de l'application : clair le matin, sombre le soir (bascule manuelle possible).
+  const [mushafTheme, setMushafTheme] = useState<"morning" | "evening">(() => {
+    const h = new Date().getHours();
+    return h >= 5 && h < 18 ? "morning" : "evening";
+  });
   const [selectedAyah, setSelectedAyah] = useState<QuranAyah | null>(null);
   const [verseDetail, setVerseDetail] = useState<VerseDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState(false);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const [adhanPlaying, setAdhanPlaying] = useState(false);
   const lang = data?.language ?? "fr";
   const dir = lang === "ar" ? "rtl" : "ltr";
@@ -82,6 +99,7 @@ export default function App() {
     loadData().then((loaded) => {
       setData(loaded);
       if (loaded.lastHizb >= 1 && loaded.lastHizb <= 60) setHizb(loaded.lastHizb);
+      if (loaded.lastPage >= 1 && loaded.lastPage <= TOTAL_PAGES) setPage(loaded.lastPage);
     });
   }, []);
   useEffect(() => {
@@ -268,41 +286,77 @@ export default function App() {
       );
     }
   };
-  const openHizb = async (n: number) => {
-    setHizb(n);
-    update({ lastHizb: n });
+  const openPage = async (n: number, dir: "next" | "prev" | "" = "") => {
+    const target = Math.min(TOTAL_PAGES, Math.max(1, n));
+    setSlideDir(dir);
     setSelectedAyah(null);
     setVerseDetail(null);
+    setDetailError(false);
     setQuranLoading(true);
     try {
-      setAyahs(await fetchHizb(n));
+      const list = await fetchPage(target);
+      setPage(target);
+      setAyahs(list);
+      if (list.length) setHizb(Math.ceil(list[0].hizbQuarter / 4));
+      update({ lastPage: target });
+      // Précharge les pages voisines pour un feuilletage fluide.
+      if (target < TOTAL_PAGES) fetchPage(target + 1).catch(() => {});
+      if (target > 1) fetchPage(target - 1).catch(() => {});
     } catch {
-      setAyahs([]);
       setNotice(
         lang === "fr"
-          ? "Impossible de charger ce hizb. Vérifie ta connexion (les hizb déjà lus restent en cache)."
+          ? "Impossible de charger cette page. Vérifie ta connexion (les pages déjà lues restent en cache)."
           : lang === "ar"
-            ? "تعذر تحميل هذا الحزب. تحقق من الاتصال."
-            : "Could not load this hizb. Check your connection.",
+            ? "تعذر تحميل هذه الصفحة. تحقق من الاتصال."
+            : "Could not load this page. Check your connection.",
       );
     } finally {
       setQuranLoading(false);
     }
   };
+  const openHizb = async (n: number) => {
+    setHizb(n);
+    update({ lastHizb: n });
+    setQuranLoading(true);
+    try {
+      await openPage(await firstPageOfHizb(n));
+    } catch {
+      setQuranLoading(false);
+      setNotice(
+        lang === "fr"
+          ? "Impossible de charger ce hizb. Vérifie ta connexion."
+          : lang === "ar"
+            ? "تعذر تحميل هذا الحزب. تحقق من الاتصال."
+            : "Could not load this hizb. Check your connection.",
+      );
+    }
+  };
+  // Feuilletage comme un livre arabe : glisser vers la droite = page suivante,
+  // glisser vers la gauche = page précédente.
+  const onPageTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    touchStart.current = { x: t.clientX, y: t.clientY };
+  };
+  const onPageTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStart.current) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStart.current.x;
+    const dy = t.clientY - touchStart.current.y;
+    touchStart.current = null;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    if (dx > 0 && page < TOTAL_PAGES) openPage(page + 1, "next");
+    else if (dx < 0 && page > 1) openPage(page - 1, "prev");
+  };
   const openVerse = async (ayah: QuranAyah) => {
+    // La bulle s'affiche immédiatement (chargement visible), jamais hors écran.
     setSelectedAyah(ayah);
     setVerseDetail(null);
+    setDetailError(false);
     setDetailLoading(true);
     try {
       setVerseDetail(await fetchVerseDetail(ayah.surah, ayah.ayahInSurah));
     } catch {
-      setNotice(
-        lang === "fr"
-          ? "Impossible de charger la traduction de ce verset. Vérifie ta connexion."
-          : lang === "ar"
-            ? "تعذر تحميل ترجمة هذه الآية."
-            : "Could not load this verse translation.",
-      );
+      setDetailError(true);
     } finally {
       setDetailLoading(false);
     }
@@ -313,7 +367,7 @@ export default function App() {
     <main dir={dir} className="app-shell">
       <header className="topbar">
         <div className="brand">
-          <div className="brand-mark">ر</div>
+          <img className="brand-mark" src="/logo.svg" alt="RIFQ" />
           <div>
             <strong>{tr("appName")}</strong>
             <small>{tr("tagline")}</small>
@@ -549,7 +603,7 @@ export default function App() {
                 className={libraryView === "quran" ? "selected" : ""}
                 onClick={() => {
                   setLibraryView("quran");
-                  if (!ayahs.length) openHizb(hizb);
+                  if (!ayahs.length) openPage(page);
                 }}
               >
                 <BookMarked size={16} />
@@ -667,10 +721,10 @@ export default function App() {
               <>
                 <p className="muted">
                   {lang === "fr"
-                    ? "Le Coran complet en 60 hizb. Touche un verset pour son sens et son explication dans le contexte, en français et en anglais, avec le tafsir arabe al-Muyassar."
+                    ? "Le Coran complet en 60 hizb, comme un vrai mushaf : glisse vers la droite pour la page suivante, vers la gauche pour revenir. Touche un verset, son sens s'affiche en bulle, en français et en anglais, avec le tafsir arabe al-Muyassar."
                     : lang === "ar"
-                      ? "القرآن الكريم كاملاً في ستين حزباً. اضغط على أي آية لعرض معناها وشرحها في السياق بالفرنسية والإنجليزية، مع التفسير الميسر."
-                      : "The complete Quran in 60 hizb. Tap any verse for its meaning and contextual explanation in French and English, with the Arabic tafsir al-Muyassar."}
+                      ? "القرآن الكريم كاملاً في ستين حزباً، كمصحف حقيقي: اسحب يميناً للصفحة التالية ويساراً للسابقة. اضغط على أي آية فيظهر معناها في فقاعة بالفرنسية والإنجليزية مع التفسير الميسر."
+                      : "The complete Quran in 60 hizb, like a real mushaf: swipe right for the next page, left to go back. Tap any verse and its meaning appears in a bubble, in French and English, with the Arabic tafsir al-Muyassar."}
                 </p>
                 <div className="hizb-grid" role="list" aria-label="60 hizb">
                   {Array.from({ length: 60 }, (_, i) => i + 1).map((n) => (
@@ -684,102 +738,202 @@ export default function App() {
                   ))}
                 </div>
                 <div className="hizb-nav">
-                  <button disabled={hizb <= 1} onClick={() => openHizb(hizb - 1)}>
-                    {lang === "ar" ? "الحزب السابق" : lang === "en" ? "Previous hizb" : "Hizb précédent"}
+                  <button disabled={page >= TOTAL_PAGES} onClick={() => openPage(page + 1, "next")}>
+                    {lang === "ar" ? "الصفحة التالية ←" : lang === "en" ? "← Next page" : "← Page suivante"}
                   </button>
                   <strong>
-                    {lang === "ar" ? `الحزب ${hizb} / ٦٠` : `Hizb ${hizb} / 60`}
+                    {lang === "ar"
+                      ? `الحزب ${toArabicDigits(hizb)} · صفحة ${toArabicDigits(page)} / ${toArabicDigits(TOTAL_PAGES)}`
+                      : `Hizb ${hizb} · Page ${page} / ${TOTAL_PAGES}`}
                   </strong>
-                  <button disabled={hizb >= 60} onClick={() => openHizb(hizb + 1)}>
-                    {lang === "ar" ? "الحزب التالي" : lang === "en" ? "Next hizb" : "Hizb suivant"}
+                  <button disabled={page <= 1} onClick={() => openPage(page - 1, "prev")}>
+                    {lang === "ar" ? "→ الصفحة السابقة" : lang === "en" ? "Previous page →" : "Page précédente →"}
                   </button>
                 </div>
-                {quranLoading && (
+                <div className="mushaf-tools">
+                  <button
+                    className="chip"
+                    onClick={() =>
+                      setMushafTheme(mushafTheme === "morning" ? "evening" : "morning")
+                    }
+                  >
+                    {mushafTheme === "morning"
+                      ? lang === "ar"
+                        ? "🌙 ألوان المساء"
+                        : lang === "en"
+                          ? "🌙 Evening colors"
+                          : "🌙 Couleurs du soir"
+                      : lang === "ar"
+                        ? "☀️ ألوان الصباح"
+                        : lang === "en"
+                          ? "☀️ Morning colors"
+                          : "☀️ Couleurs du matin"}
+                  </button>
+                </div>
+                {quranLoading && ayahs.length === 0 && (
                   <p className="notice">
-                    {lang === "ar" ? "جارٍ التحميل…" : lang === "en" ? "Loading…" : "Chargement du hizb…"}
+                    {lang === "ar" ? "جارٍ التحميل…" : lang === "en" ? "Loading…" : "Chargement de la page…"}
                   </p>
                 )}
-                {!quranLoading && ayahs.length > 0 && (
-                  <div className="quran-page">
-                    {ayahs.map((ayah, index) => {
-                      const newSurah = index === 0 || ayahs[index - 1].surah !== ayah.surah;
-                      return (
-                        <span key={ayah.number}>
-                          {newSurah && (
-                            <span className="surah-head">
-                              {ayah.surahNameAr} · {ayah.surahNameEn} ({ayah.surah})
-                            </span>
-                          )}
-                          <button
-                            className={
-                              selectedAyah?.number === ayah.number ? "ayah selected" : "ayah"
-                            }
-                            onClick={() => openVerse(ayah)}
-                            aria-label={`${ayah.surah}:${ayah.ayahInSurah}`}
-                          >
-                            {ayah.text}
-                            <span className="ayah-num">﴿{ayah.ayahInSurah}﴾</span>
-                          </button>{" "}
-                        </span>
-                      );
-                    })}
+                {ayahs.length > 0 && (
+                  <div
+                    key={page}
+                    className={`mushaf mushaf-${mushafTheme} ${slideDir ? `slide-${slideDir}` : ""}`}
+                    dir="rtl"
+                    onTouchStart={onPageTouchStart}
+                    onTouchEnd={onPageTouchEnd}
+                  >
+                    <div className="mushaf-head">
+                      <span>{JUZ_NAMES_AR[ayahs[0].juz - 1] ?? ""}</span>
+                      <span>{ayahs[0].surahNameAr}</span>
+                    </div>
+                    <div className="mushaf-text">
+                      {ayahs.map((ayah) => {
+                        const surahStart = ayah.ayahInSurah === 1;
+                        // La basmala est incluse au début du verset 1 par l'API
+                        // (sauf sourates 1 et 9) : on l'affiche en ligne séparée
+                        // comme dans le mushaf, sans la répéter dans le texte.
+                        const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
+                        const showBasmala =
+                          surahStart && ayah.surah !== 1 && ayah.surah !== 9;
+                        const text =
+                          showBasmala && ayah.text.startsWith(BASMALA)
+                            ? ayah.text.slice(BASMALA.length).trim()
+                            : ayah.text;
+                        return (
+                          <span key={ayah.number}>
+                            {surahStart && (
+                              <span className="surah-banner">
+                                <span className="banner-orn" aria-hidden="true" />
+                                <span className="banner-name">{ayah.surahNameAr}</span>
+                                <span className="banner-orn" aria-hidden="true" />
+                              </span>
+                            )}
+                            {showBasmala && <span className="basmala">{BASMALA}</span>}
+                            <button
+                              className={
+                                selectedAyah?.number === ayah.number
+                                  ? "ayah selected"
+                                  : "ayah"
+                              }
+                              onClick={() => openVerse(ayah)}
+                              aria-label={`${ayah.surahNameEn} ${ayah.surah}:${ayah.ayahInSurah}`}
+                            >
+                              {text}
+                              <span className="ayah-medallion">
+                                {toArabicDigits(ayah.ayahInSurah)}
+                              </span>
+                            </button>{" "}
+                          </span>
+                        );
+                      })}
+                    </div>
+                    <div className="mushaf-foot">{toArabicDigits(page)}</div>
                   </div>
                 )}
                 {selectedAyah && (
-                  <article className="verse-detail" aria-live="polite">
-                    <div className="verse-detail-head">
-                      <strong>
-                        {selectedAyah.surahNameAr} · {selectedAyah.surahNameEn}{" "}
-                        {selectedAyah.surah}:{selectedAyah.ayahInSurah}
-                      </strong>
-                      <button
-                        onClick={() => {
-                          setSelectedAyah(null);
-                          setVerseDetail(null);
-                        }}
-                        aria-label="Fermer"
-                      >
-                        <X size={17} />
-                      </button>
-                    </div>
-                    <p className="arabic" dir="rtl">
-                      {selectedAyah.text}
-                    </p>
-                    {detailLoading && <p className="muted">…</p>}
-                    {verseDetail && (
-                      <>
-                        <h3>🇫🇷 Sens en français</h3>
-                        <p>{verseDetail.fr}</p>
-                        {verseDetail.frFootnotes && (
-                          <>
-                            <h4>Explication dans le contexte (notes QuranEnc)</h4>
-                            <p className="footnotes">{verseDetail.frFootnotes}</p>
-                          </>
-                        )}
-                        <h3>🇬🇧 Meaning in English</h3>
-                        <p>{verseDetail.en}</p>
-                        {verseDetail.enFootnotes && (
-                          <>
-                            <h4>Explanation in context (QuranEnc footnotes)</h4>
-                            <p className="footnotes">{verseDetail.enFootnotes}</p>
-                          </>
-                        )}
-                        {verseDetail.tafsirAr && (
-                          <>
-                            <h3 dir="rtl">التفسير الميسر</h3>
-                            <p dir="rtl" className="tafsir-ar">
-                              {verseDetail.tafsirAr}
-                            </p>
-                          </>
-                        )}
+                  <div
+                    className="verse-bubble-backdrop"
+                    onClick={() => {
+                      setSelectedAyah(null);
+                      setVerseDetail(null);
+                      setDetailError(false);
+                    }}
+                  >
+                    <article
+                      className="verse-bubble"
+                      aria-live="polite"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="verse-bubble-tail" aria-hidden="true">💭</div>
+                      <div className="verse-detail-head">
+                        <strong>
+                          {selectedAyah.surahNameAr} · {selectedAyah.surahNameEn}{" "}
+                          {selectedAyah.surah}:{selectedAyah.ayahInSurah}
+                        </strong>
+                        <button
+                          onClick={() => {
+                            setSelectedAyah(null);
+                            setVerseDetail(null);
+                            setDetailError(false);
+                          }}
+                          aria-label="Fermer"
+                        >
+                          <X size={17} />
+                        </button>
+                      </div>
+                      <p className="arabic" dir="rtl">
+                        {selectedAyah.text}
+                      </p>
+                      {detailLoading && (
                         <p className="muted">
                           {lang === "ar"
-                            ? "لا يوجد تفسير كامل حر الحقوق بالفرنسية والإنجليزية لكل الآيات، لذلك تعرض التطبيق الترجمتين الكاملتين مع ملاحظاتهما الرسمية والتفسير الميسر بالعربية، دون اختراع أي شرح."
-                            : "Il n’existe pas de tafsir complet libre de droits en français et en anglais pour les 6236 versets : l’application affiche les traductions complètes FR/EN avec leurs notes officielles et le tafsir arabe al-Muyassar, sans inventer d’explication."}
+                            ? "جارٍ تحميل المعنى…"
+                            : lang === "en"
+                              ? "Loading the meaning…"
+                              : "Chargement du sens…"}
                         </p>
-                      </>
-                    )}
-                  </article>
+                      )}
+                      {detailError && !detailLoading && (
+                        <>
+                          <p className="notice">
+                            {lang === "ar"
+                              ? "تعذر تحميل المعنى. تحقق من الاتصال ثم حاول مرة أخرى."
+                              : lang === "en"
+                                ? "Could not load the meaning. Check your connection and try again."
+                                : "Impossible de charger le sens. Vérifie ta connexion puis réessaie."}
+                          </p>
+                          <button
+                            className="primary-button"
+                            onClick={() => openVerse(selectedAyah)}
+                          >
+                            {lang === "ar" ? "إعادة المحاولة" : lang === "en" ? "Try again" : "Réessayer"}
+                          </button>
+                        </>
+                      )}
+                      {verseDetail && !detailLoading && (
+                        <>
+                          {verseDetail.fr && (
+                            <>
+                              <h3>🇫🇷 Sens en français</h3>
+                              <p>{verseDetail.fr}</p>
+                              {verseDetail.frFootnotes && (
+                                <>
+                                  <h4>Explication dans le contexte (notes QuranEnc)</h4>
+                                  <p className="footnotes">{verseDetail.frFootnotes}</p>
+                                </>
+                              )}
+                            </>
+                          )}
+                          {verseDetail.en && (
+                            <>
+                              <h3>🇬🇧 Meaning in English</h3>
+                              <p>{verseDetail.en}</p>
+                              {verseDetail.enFootnotes && (
+                                <>
+                                  <h4>Explanation in context (QuranEnc footnotes)</h4>
+                                  <p className="footnotes">{verseDetail.enFootnotes}</p>
+                                </>
+                              )}
+                            </>
+                          )}
+                          {verseDetail.tafsirAr && (
+                            <>
+                              <h3 dir="rtl">التفسير الميسر</h3>
+                              <p dir="rtl" className="tafsir-ar">
+                                {verseDetail.tafsirAr}
+                              </p>
+                            </>
+                          )}
+                          <p className="muted">
+                            {lang === "ar"
+                              ? "لا يوجد تفسير كامل حر الحقوق بالفرنسية والإنجليزية لكل الآيات، لذلك تعرض التطبيق الترجمتين الكاملتين مع ملاحظاتهما الرسمية والتفسير الميسر بالعربية، دون اختراع أي شرح."
+                              : "Il n’existe pas de tafsir complet libre de droits en français et en anglais pour les 6236 versets : l’application affiche les traductions complètes FR/EN avec leurs notes officielles et le tafsir arabe al-Muyassar, sans inventer d’explication."}
+                          </p>
+                        </>
+                      )}
+                    </article>
+                  </div>
                 )}
                 <p className="muted sources-note">
                   {QURAN_SOURCES.arabic} {QURAN_SOURCES.french} {QURAN_SOURCES.english}{" "}

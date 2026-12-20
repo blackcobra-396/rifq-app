@@ -7,7 +7,7 @@ const defaults: RifqData = {
  easyMode:false, easyTarget:1, city:"", country:"France", calculationMethod:12, asrSchool:0, prayerTimes:null, prayerTimesDate:"",
  reminders:{morning:false,evening:false,beforePrayer:false,afterPrayer:false,daytime:false},
  adhan:{Fajr:true,Dhuhr:true,Asr:true,Maghrib:true,Isha:true},
- latitude:null, longitude:null, lastHizb:1
+ latitude:null, longitude:null, lastHizb:1, lastPage:1
 };
 export const todayKey = () => {
  const d = new Date();

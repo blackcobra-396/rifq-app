@@ -134,3 +134,19 @@ Sources reconnues uniquement, aucun texte inventé :
   retirer l'optimisation de batterie pour l'application, et disposer
   d'une voix arabe de synthèse vocale sur le téléphone. Rouvrir
   l'application chaque semaine renouvelle la programmation des 7 jours.
+
+## Lecture mushaf et logo
+
+- Coran page par page comme un vrai mushaf (604 pages du mushaf de Médine,
+  texte uthmani Tanzil/King Fahd Complex via AlQuran Cloud) : feuilletage au
+  doigt, glisser vers la droite = page suivante, vers la gauche = précédente.
+  Couleurs de l'application : clair le matin, sombre le soir (bouton de bascule).
+- Tap sur un verset : bulle 💭 avec le sens en français et en anglais
+  (QuranEnc french_montada / english_saheeh, notes officielles) et
+  التفسير الميسر en arabe. Chaque source est indépendante, bouton Réessayer
+  en cas d'échec réseau.
+- Nouveau logo Rifq : médaillon doré à perles de tasbih, croissant, lettre ر
+  et livre ouvert, sur fond nuit/vert de l'application. Icônes Android toutes
+  densités + adaptative dans `resources/android-icons/`, injectées après
+  `cap sync` par le hook `capacitor:sync:after`
+  (`scripts/apply-android-icons.mjs`), car `android/` est généré en CI.

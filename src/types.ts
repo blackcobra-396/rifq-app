@@ -24,4 +24,5 @@ export interface RifqData {
   latitude: number | null;
   longitude: number | null;
   lastHizb: number;
+  lastPage: number;
 }
