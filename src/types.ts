@@ -19,4 +19,9 @@ export interface RifqData {
   prayerTimes: PrayerTimes | null;
   prayerTimesDate: string;
   reminders: { morning: boolean; evening: boolean; beforePrayer: boolean; afterPrayer: boolean; daytime: boolean };
+  // Adhan audible à l'heure exacte, activable prière par prière.
+  adhan: Record<PrayerName, boolean>;
+  latitude: number | null;
+  longitude: number | null;
+  lastHizb: number;
 }

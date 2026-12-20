@@ -79,3 +79,58 @@ Aucun compte utilisateur, analytics ou serveur de profil n'est configuré. Les s
 ## Stack
 
 React 18, TypeScript, Vite, Capacitor 7, Capacitor Preferences et Capacitor Local Notifications. Le workflow GitHub Actions compile l'interface, synchronise Android et produit un APK debug.
+
+## Nouveautés : hadiths du matin, Coran 60 hizb, adhan
+
+### Hadiths (22, dont 12 du matin — الصباح)
+Bibliothèque → Hadiths, filtres Matin / Prière / Constance / Caractère.
+Chaque hadith : texte arabe, traduction française et anglaise, source avec
+recueil et numéro (Sahih al-Bukhari, Sahih Muslim, Sunan Abi Dawud,
+Jamiʿ at-Tirmidhi, Sunan Ibn Majah ; lien sunnah.com), et au tap une
+explication phrase par phrase en arabe et en français. Ces explications
+sont un **شرح مبسط** (explication simplifiée du sens rédigée pour
+l'application), pas un commentaire savant des grands recueils.
+
+### Coran complet en 60 hizb (الأحزاب الستون)
+Bibliothèque → Coran · 60 hizb : grille des 60 hizb, lecture du texte
+arabe uthmani, versets tappables. Au tap sur un verset : sens en français
+et en anglais, explication dans le contexte (notes officielles des
+traductions) et التفسير الميسر en arabe.
+
+Sources reconnues uniquement, aucun texte inventé :
+- Texte arabe uthmani : Tanzil Project / King Fahd Complex, édition
+  « quran-uthmani » servie par AlQuran Cloud (alquran.cloud), découpage
+  en 240 quarts de hizb (4 quarts = 1 hizb).
+- Traduction française + notes : QuranEnc.com, clé « french_montada »
+  (traduction révisée, réutilisation sans modification avec mention de
+  la source et de la version).
+- Traduction anglaise + notes : QuranEnc.com, clé « english_saheeh »
+  (Saheeh International, mêmes conditions).
+- Tafsir arabe : التفسير الميسر du King Fahd Complex, édition
+  « ar.muyassar » via AlQuran Cloud.
+- Limite honnête : il n'existe pas, à notre connaissance, de tafsir
+  complet libre de droits en français et en anglais pour les 6236
+  versets. L'application affiche donc les traductions complètes FR/EN
+  avec leurs notes explicatives officielles, plus le tafsir arabe
+  al-Muyassar, sans inventer d'explication.
+- Les hizb et versets consultés sont mis en cache sur l'appareil pour
+  une relecture hors ligne ; le premier chargement de chaque hizb
+  demande une connexion.
+
+### Horaires et adhan audible
+- Horaires par ville/pays ou par géolocalisation GPS
+  (@capacitor/geolocation), méthode de calcul configurable, UOIF
+  (France) par défaut, via l'API AlAdhan.
+- Réglages → « Adhan à l'heure de la prière » : activation prière par
+  prière, bouton pour écouter l'adhan immédiatement.
+- À l'heure exacte de chaque prière activée : notification Android
+  sonore sur un canal dédié « adhan » (programmée sur 7 jours), et si
+  l'application est ouverte, l'adhan complet est prononcé en arabe par
+  la synthèse vocale de l'appareil (avec « الصلاة خير من النوم » au Fajr).
+- Limites honnêtes : aucun enregistrement d'adhan libre de droits
+  vérifié n'est embarqué ; en arrière-plan, Android joue le son de la
+  notification, pas l'adhan complet (cela exigerait un service natif
+  Android dédié). Il faut autoriser les notifications (Android 13+),
+  retirer l'optimisation de batterie pour l'application, et disposer
+  d'une voix arabe de synthèse vocale sur le téléphone. Rouvrir
+  l'application chaque semaine renouvelle la programmation des 7 jours.
