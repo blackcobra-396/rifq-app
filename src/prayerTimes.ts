@@ -1,6 +1,6 @@
 import type { PrayerTimes } from "./types";
 
-// Horaires de prière : API AlAdhan (api.aladhan.com), méthode de calcul
+// Horaires de prière (programmation adhan/rappels sur 14 jours) : API AlAdhan (api.aladhan.com), méthode de calcul
 // configurable. Par défaut : méthode 12 = UOIF (Union des organisations
 // islamiques de France), école Asr standard. Deux entrées possibles :
 // ville/pays, ou coordonnées GPS (géolocalisation de l'appareil).
@@ -72,7 +72,7 @@ export async function fetchNextSevenDays(
   school: number,
 ): Promise<PrayerDayTimes[]> {
   return Promise.all(
-    Array.from({ length: 7 }, (_, i) => {
+    Array.from({ length: 14 }, (_, i) => {
       const date = new Date();
       date.setDate(date.getDate() + i);
       return fetchPrayerTimes(city, country, method, school, date).then((times) => ({
@@ -90,7 +90,7 @@ export async function fetchNextSevenDaysByCoords(
   school: number,
 ): Promise<PrayerDayTimes[]> {
   return Promise.all(
-    Array.from({ length: 7 }, (_, i) => {
+    Array.from({ length: 14 }, (_, i) => {
       const date = new Date();
       date.setDate(date.getDate() + i);
       return fetchPrayerTimesByCoords(latitude, longitude, method, school, date).then(

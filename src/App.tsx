@@ -41,6 +41,10 @@ import { playAdhan, stopAdhan } from "./adhan";
 import { Geolocation } from "@capacitor/geolocation";
 import { emptyDay, loadData, saveData, todayKey } from "./storage";
 import {
+  checkExactAlarm,
+  checkNotificationPermission,
+  pendingNotificationCount,
+  requestExactAlarm,
   requestNotificationPermission,
   scheduleDailyReminders,
   schedulePrayerReminders,
@@ -106,7 +110,7 @@ export default function App() {
     window.setTimeout(() => setShowSplash(false), 380);
   };
   useEffect(() => {
-    splashTimer.current = window.setTimeout(() => dismissSplash(), 4500);
+    splashTimer.current = window.setTimeout(() => dismissSplash(), 10000);
     return () => {
       if (splashTimer.current) window.clearTimeout(splashTimer.current);
     };
@@ -118,6 +122,16 @@ export default function App() {
   const [detailError, setDetailError] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const [adhanPlaying, setAdhanPlaying] = useState(false);
+  const [notifStatus, setNotifStatus] = useState<{
+    granted: boolean | null; exact: boolean | null; pending: number | null;
+  }>({ granted: null, exact: null, pending: null });
+  const refreshNotifStatus = async () => {
+    const [granted, exact, pending] = await Promise.all([
+      checkNotificationPermission(), checkExactAlarm(), pendingNotificationCount(),
+    ]);
+    setNotifStatus({ granted, exact, pending });
+  };
+  const autoScheduled = useRef(false);
   const lang = data?.language ?? "fr";
   const dir = lang === "ar" ? "rtl" : "ltr";
   useEffect(() => {
@@ -129,6 +143,39 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (data) saveData(data);
+  }, [data]);
+  // À CHAQUE ouverture : horaires du jour rafraîchis si périmés et
+  // adhan + rappels reprogrammés sur 14 jours (si permission déjà accordée,
+  // sans fenêtre surprise). Corrige la disparition après 7 jours/redémarrage.
+  useEffect(() => {
+    if (!data || autoScheduled.current) return;
+    autoScheduled.current = true;
+    (async () => {
+      try {
+        await refreshNotifStatus();
+        const granted = await checkNotificationPermission();
+        const hasPlace = data.city.trim() ||
+          (data.latitude != null && data.longitude != null);
+        if (!hasPlace) {
+          if (granted) await scheduleDailyReminders(
+            data.language, data.reminders.morning,
+            data.reminders.evening, data.reminders.daytime);
+          return;
+        }
+        const days = data.city.trim()
+          ? await fetchNextSevenDays(data.city, data.country, data.calculationMethod, data.asrSchool)
+          : await fetchNextSevenDaysByCoords(data.latitude!, data.longitude!, data.calculationMethod, data.asrSchool);
+        if (days[0] && data.prayerTimesDate !== days[0].date) {
+          setTimes(days[0].times);
+          setData((d) => d ? { ...d, prayerTimes: days[0].times, prayerTimesDate: days[0].date } : d);
+        }
+        if (granted) {
+          await schedulePrayerReminders(data.language, days, data.reminders, data.adhan);
+          await refreshNotifStatus();
+        }
+      } catch { /* hors ligne : les notifications déjà programmées restent */ }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
   const today = todayKey();
   const day = data?.prayerDays[today] ?? emptyDay();
@@ -272,11 +319,29 @@ export default function App() {
   const notify = async () => {
     try {
       const ok = await requestNotificationPermission();
-      setNotice(ok ? "✓" : tr("notificationsInfo"));
-      if (ok) await sendTestNotification(lang);
+      await refreshNotifStatus();
+      if (!ok) { setNotice(tr("notificationsInfo")); return; }
+      await sendTestNotification(lang, 60000);
+      setNotice(lang === "fr"
+        ? "✓ Notification de test dans 1 minute : ferme Rifq et verrouille l'écran pour vérifier."
+        : lang === "ar"
+          ? "✓ إشعار تجريبي بعد دقيقة: أغلق التطبيق واقفل الشاشة للتحقق."
+          : "✓ Test notification in 1 minute: close Rifq and lock the screen to check.");
+      await refreshNotifStatus();
     } catch {
       setNotice(tr("notificationsInfo"));
     }
+  };
+  const allowExactAlarms = async () => {
+    const exact = await requestExactAlarm();
+    await refreshNotifStatus();
+    setNotice(exact
+      ? (lang === "fr" ? "✓ Alarmes exactes autorisées : l'adhan sonnera à l'heure exacte."
+        : lang === "ar" ? "✓ المنبهات الدقيقة مسموحة."
+        : "✓ Exact alarms allowed.")
+      : (lang === "fr" ? "Autorise « Alarmes et rappels » pour Rifq dans l'écran Android qui s'ouvre, puis reviens ici."
+        : lang === "ar" ? "اسمح بالمنبهات والتذكيرات للتطبيق في إعدادات أندرويد."
+        : "Allow “Alarms & reminders” for Rifq in Android settings, then come back."));
   };
   const scheduleAll = async (days: { date: string; times: PrayerTimes }[]) => {
     const anyReminder =
@@ -1420,8 +1485,30 @@ export default function App() {
                 </div>
               ))}
               <button className="primary-button" onClick={notify}>
-                {tr("permission")}
+                {tr("permission")} · {lang === "fr" ? "test dans 1 minute" : lang === "ar" ? "تجربة بعد دقيقة" : "test in 1 minute"}
               </button>
+              <button className="primary-button secondary-button" onClick={allowExactAlarms}>
+                <BellRing size={16} />{" "}
+                {lang === "fr" ? "Autoriser les alarmes exactes" : lang === "ar" ? "السماح بالمنبهات الدقيقة" : "Allow exact alarms"}
+              </button>
+              <button className="primary-button secondary-button" onClick={refreshNotifStatus}>
+                {lang === "fr" ? "Vérifier l'état des notifications" : lang === "ar" ? "التحقق من حالة الإشعارات" : "Check notification status"}
+              </button>
+              <p className="muted">
+                {lang === "fr" ? "Notifications" : lang === "ar" ? "الإشعارات" : "Notifications"} :{" "}
+                {notifStatus.granted === null ? "…" : notifStatus.granted ? "✓" : "✗"} ·{" "}
+                {lang === "fr" ? "Alarmes exactes" : lang === "ar" ? "المنبهات الدقيقة" : "Exact alarms"} :{" "}
+                {notifStatus.exact === null ? "…" : notifStatus.exact ? "✓" : "✗"} ·{" "}
+                {lang === "fr" ? "Programmées" : lang === "ar" ? "المبرمجة" : "Scheduled"} :{" "}
+                {notifStatus.pending ?? "…"}
+              </p>
+              <p className="muted">
+                {lang === "fr"
+                  ? "Sur ton POCO, pour que l'adhan et les rappels sonnent toujours : 1) Réglages → Applications → Rifq → Notifications : autoriser. 2) Réglages → Applications → Rifq → Batterie : « Sans restriction » (retirer l'optimisation de batterie). 3) Bouton « Autoriser les alarmes exactes » ci-dessus. 4) Si l'adhan prononcé reste muet : Réglages → Synthèse vocale → installer une voix arabe. En arrière-plan, c'est le son de notification qui sonne à l'heure exacte ; l'adhan prononcé complet joue quand Rifq est ouverte."
+                  : lang === "ar"
+                    ? "لكي يعمل الأذان والتذكيرات دائماً: 1) الإعدادات ← التطبيقات ← رِفق ← الإشعارات: السماح. 2) البطارية: «بدون قيود». 3) زر السماح بالمنبهات الدقيقة أعلاه. 4) إذا بقي الأذان المنطوق صامتاً: ثبّت صوتاً عربياً في إعدادات تحويل النص إلى كلام. في الخلفية يرن صوت الإشعار في الوقت تماماً؛ والأذان المنطوق الكامل يعمل عند فتح التطبيق."
+                    : "On your POCO, so adhan and reminders always ring: 1) Settings → Apps → Rifq → Notifications: allow. 2) Settings → Apps → Rifq → Battery: “Unrestricted”. 3) “Allow exact alarms” button above. 4) If the spoken adhan is silent: install an Arabic text-to-speech voice. In the background the notification sound rings at the exact time; the full spoken adhan plays when Rifq is open."}
+              </p>
               <p className="muted">{tr("notificationsInfo")}</p>
             </div>
             <div className="soft-card">

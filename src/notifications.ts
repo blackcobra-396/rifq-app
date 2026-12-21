@@ -52,13 +52,50 @@ export async function requestNotificationPermission() {
   return result.display === "granted";
 }
 
-export async function sendTestNotification(lang: Lang) {
+export async function checkNotificationPermission(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform())
+    return "Notification" in window && Notification.permission === "granted";
+  try { return (await LocalNotifications.checkPermissions()).display === "granted"; }
+  catch { return false; }
+}
+
+/** Alarmes exactes Android 12+ : sans elles, adhan/rappels peuvent glisser. */
+export async function checkExactAlarm(): Promise<boolean | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const r: any = await (LocalNotifications as any).checkExactNotificationSetting();
+    return r?.exact_alarm === "granted";
+  } catch { return null; }
+}
+
+/** Ouvre l'écran Android « Alarmes et rappels » pour Rifq. */
+export async function requestExactAlarm(): Promise<boolean | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const r: any = await (LocalNotifications as any).changeExactNotificationSetting();
+    return r?.exact_alarm === "granted";
+  } catch { return null; }
+}
+
+export async function pendingNotificationCount(): Promise<number | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try { return (await LocalNotifications.getPending()).notifications.length; }
+  catch { return null; }
+}
+
+/** Test réel : notification dans 1 minute, canal rappels, allowWhileIdle.
+ *  L'utilisateur peut fermer l'application et verrouiller l'écran. */
+export async function sendTestNotification(lang: Lang, delayMs = 60000) {
   const c = copy[lang];
   if (Capacitor.isNativePlatform()) {
     const permission = await LocalNotifications.checkPermissions();
     if (permission.display !== "granted") throw new Error("NOTIFICATION_PERMISSION");
+    await ensureChannels();
     await LocalNotifications.schedule({
-      notifications: [{ id: 9901, title: c.title, body: c.body, schedule: { at: new Date(Date.now() + 3000) } }],
+      notifications: [{
+        id: 9901, title: c.title, body: c.body, channelId: "rappels",
+        schedule: { at: new Date(Date.now() + delayMs), allowWhileIdle: true },
+      }],
     });
   } else if ("Notification" in window && Notification.permission === "granted") {
     new Notification(c.title, { body: c.body });
@@ -71,19 +108,17 @@ function atTime(dateKey: string, time: string, offsetMinutes = 0) {
   return new Date(y, m - 1, d, h, min + offsetMinutes, 0, 0);
 }
 
-async function ensureAdhanChannel() {
+async function ensureChannels() {
   if (!Capacitor.isNativePlatform()) return;
-  try {
-    await LocalNotifications.createChannel({
-      id: "adhan",
-      name: "Adhan — الأذان",
-      description: "Notification à l'heure exacte de chaque prière",
-      importance: 5,
-      visibility: 1,
-      vibration: true,
-    });
-  } catch {
-    // Canal déjà créé ou plateforme sans canaux : on continue.
+  // Adhan : importance maximale (5). Rappels : importance haute (4),
+  // son + vibration, visibles même écran verrouillé.
+  for (const ch of [
+    { id: "adhan", name: "Adhan — الأذان", description: "Notification à l'heure exacte de chaque prière", importance: 5 },
+    { id: "rappels", name: "Rappels Rifq — التذكيرات", description: "Rappels avant/après prière et rappels quotidiens", importance: 4 },
+  ]) {
+    try {
+      await LocalNotifications.createChannel({ ...ch, visibility: 1, vibration: true } as any);
+    } catch { /* canal déjà créé : on continue */ }
   }
 }
 
@@ -94,10 +129,10 @@ export async function schedulePrayerReminders(
   adhan?: Record<PrayerName, boolean>,
 ) {
   if (!Capacitor.isNativePlatform()) return;
-  await ensureAdhanChannel();
+  await ensureChannels();
   const ids = [
-    ...Array.from({ length: 100 }, (_, i) => ({ id: 2000 + i })),
-    ...Array.from({ length: 100 }, (_, i) => ({ id: 3000 + i })),
+    ...Array.from({ length: 300 }, (_, i) => ({ id: 2000 + i })),
+    ...Array.from({ length: 300 }, (_, i) => ({ id: 3000 + i })),
     { id: 1001 },
     { id: 1002 },
     { id: 1003 },
@@ -112,12 +147,12 @@ export async function schedulePrayerReminders(
       if (reminders.beforePrayer) {
         const at = atTime(day.date, time, -10);
         if (at.getTime() > Date.now())
-          notifications.push({ id: id++, title: c.title, body: `${name}: ${c.before}`, schedule: { at } });
+          notifications.push({ id: id++, title: c.title, body: `${name}: ${c.before}`, channelId: "rappels", schedule: { at, allowWhileIdle: true } });
       }
       if (reminders.afterPrayer) {
         const at = atTime(day.date, time, 5);
         if (at.getTime() > Date.now())
-          notifications.push({ id: id++, title: c.title, body: `${name}: ${c.after}`, schedule: { at } });
+          notifications.push({ id: id++, title: c.title, body: `${name}: ${c.after}`, channelId: "rappels", schedule: { at, allowWhileIdle: true } });
       }
       if (adhan?.[name as PrayerName]) {
         const at = atTime(day.date, time, 0);
@@ -134,24 +169,25 @@ export async function schedulePrayerReminders(
     }
   }
   if (reminders.morning)
-    notifications.push({ id: 1001, title: c.title, body: c.body, schedule: { on: { hour: 7, minute: 0 }, repeats: true } });
+    notifications.push({ id: 1001, title: c.title, body: c.body, channelId: "rappels", schedule: { on: { hour: 7, minute: 0 }, repeats: true, allowWhileIdle: true } });
   if (reminders.daytime)
-    notifications.push({ id: 1003, title: c.title, body: c.body, schedule: { on: { hour: 15, minute: 0 }, repeats: true } });
+    notifications.push({ id: 1003, title: c.title, body: c.body, channelId: "rappels", schedule: { on: { hour: 15, minute: 0 }, repeats: true, allowWhileIdle: true } });
   if (reminders.evening)
-    notifications.push({ id: 1002, title: c.title, body: c.body, schedule: { on: { hour: 19, minute: 0 }, repeats: true } });
+    notifications.push({ id: 1002, title: c.title, body: c.body, channelId: "rappels", schedule: { on: { hour: 19, minute: 0 }, repeats: true, allowWhileIdle: true } });
   if (notifications.length) await LocalNotifications.schedule({ notifications });
 }
 
 export async function scheduleDailyReminders(lang: Lang, morning: boolean, evening: boolean, daytime = false) {
   if (!Capacitor.isNativePlatform()) return;
+  await ensureChannels();
   const c = copy[lang];
   await LocalNotifications.cancel({ notifications: [{ id: 1001 }, { id: 1002 }, { id: 1003 }] });
   const notifications: any[] = [];
   if (morning)
-    notifications.push({ id: 1001, title: c.title, body: c.body, schedule: { on: { hour: 7, minute: 0 }, repeats: true } });
+    notifications.push({ id: 1001, title: c.title, body: c.body, channelId: "rappels", schedule: { on: { hour: 7, minute: 0 }, repeats: true, allowWhileIdle: true } });
   if (evening)
-    notifications.push({ id: 1002, title: c.title, body: c.body, schedule: { on: { hour: 19, minute: 0 }, repeats: true } });
+    notifications.push({ id: 1002, title: c.title, body: c.body, channelId: "rappels", schedule: { on: { hour: 19, minute: 0 }, repeats: true, allowWhileIdle: true } });
   if (daytime)
-    notifications.push({ id: 1003, title: c.title, body: c.body, schedule: { on: { hour: 15, minute: 0 }, repeats: true } });
+    notifications.push({ id: 1003, title: c.title, body: c.body, channelId: "rappels", schedule: { on: { hour: 15, minute: 0 }, repeats: true, allowWhileIdle: true } });
   if (notifications.length) await LocalNotifications.schedule({ notifications });
 }
