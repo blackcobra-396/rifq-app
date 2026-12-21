@@ -12,7 +12,7 @@ export const translations = {
   source:"Source", transliteration:"Translittération", translation:"Traduction", todayProgress:"Aujourd'hui", encouragement:"Tu peux reprendre ici, sans te juger.", saved:"Enregistré sur cet appareil.",
   notificationsInfo:"Les horaires sont calculés selon la ville et la méthode choisies. Les notifications dépendent des autorisations et réglages Android.",
   permission:"Autoriser les notifications", notificationTest:"Envoyer un rappel de test", easyOn:"Activé", easyOff:"Désactivé", installNote:"Version prête pour Capacitor et Android.",
-  splashSalawat:"Ô Allah, prie et salue notre Prophète Muhammad ﷺ", splashSadaqa:"Cette application est une sadaqa jariya (aumône continue) pour ma famille.", splashContinue:"Continuer"
+  splashSalawat:"Ô Allah, prie et salue notre Prophète Muhammad ﷺ", splashSadaqa:"Cette application est une sadaqa jariya (aumône continue) pour ma famille et pour les familles Farhan et Al Aissaoui.", splashContinue:"Continuer"
  },
  en: {
   appName:"RIFQ", tagline:"Move gently, one prayer at a time.", today:"My day", adhkar:"Morning & evening", library:"Library", tasbih:"Tasbih", settings:"Settings",
@@ -26,7 +26,7 @@ export const translations = {
   source:"Source", transliteration:"Transliteration", translation:"Translation", todayProgress:"Today", encouragement:"You can begin again here, without judging yourself.", saved:"Saved on this device.",
   notificationsInfo:"Prayer times use your selected city and calculation method. Notifications depend on Android permissions and settings.",
   permission:"Allow notifications", notificationTest:"Send a test reminder", easyOn:"On", easyOff:"Off", installNote:"Ready for Capacitor and Android.",
-  splashSalawat:"O Allah, send blessings and peace upon our Prophet Muhammad ﷺ", splashSadaqa:"This app is a sadaqa jariya (ongoing charity) for my family.", splashContinue:"Continue"
+  splashSalawat:"O Allah, send blessings and peace upon our Prophet Muhammad ﷺ", splashSadaqa:"This app is a sadaqa jariya (ongoing charity) for my family and for the Farhan and Al Aissaoui families.", splashContinue:"Continue"
  },
  ar: {
   appName:"رِفق", tagline:"تقدّم برفق، صلاةً بعد صلاة.", today:"يومي", adhkar:"أذكار الصباح والمساء", library:"المكتبة", tasbih:"التسبيح", settings:"الإعدادات",

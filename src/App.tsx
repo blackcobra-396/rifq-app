@@ -192,7 +192,7 @@ export default function App() {
           <span />
         </div>
         <p className="splash-sadaqa" dir="rtl" lang="ar">
-          هذه التطبيق صدقة جارية لعائلتي
+          هذا التطبيق صدقة جارية لعائلتي ولعائلتي فرحان والعيساوي
         </p>
         {t(lang, "splashSadaqa") && (
           <p className="splash-sadaqa-tr" dir={dir}>
