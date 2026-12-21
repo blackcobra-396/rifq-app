@@ -12,15 +12,19 @@ qui apprend est une récompense continue.
    12 adultes, FR/EN/AR, explication et source après chaque réponse,
    score et meilleur score. ~30 Ko.
 
+3. **Connaître le Prophète ﷺ** (Bibliothèque → Prophète ﷺ) — sira en
+   10 sections dépliables + frise des âges, FR/EN/AR, sources citées,
+   aucune image du Prophète ﷺ. ~40 Ko.
+4. **Qui suis-je ? (prophètes)** (Bibliothèque → Jeux) — 12 prophètes,
+   3 indices progressifs, histoire sourcée. Construit le 21 décembre 2026.
+5. **Memory des noms d'Allah** (Bibliothèque → Jeux) — 8 paires nom + sens
+   parmi 12 noms sourcés. Construit le 21 décembre 2026.
+
 ## À construire ensuite, par valeur / facilité
-3. **Quiz du jour** — 1 question par jour, série douce sans remise à zéro
+6. **Quiz du jour** — 1 question par jour, série douce sans remise à zéro
    culpabilisante. Réutilise la banque de questions. Très facile.
-4. **Qui suis-je ? (prophètes)** — indices progressifs, deviner le prophète,
-   histoire courte sourcée à la fin. Enfants et adultes. Facile.
 5. **Complète le verset** — verset connu avec un mot manquant, 4 choix,
    puis lecture du verset entier dans le mushaf. Adultes. Facile.
-6. **Memory des noms d'Allah** — cartes à retourner, nom + sens simple,
-   sans images de personnes. Enfants. Moyen (99 noms à sourcer proprement).
 7. **Ordre des sourates** — remettre 5 sourates dans l'ordre du mushaf,
    niveaux croissants. Moyen.
 8. **Carte des lieux de la sira** — La Mecque, Médine, Badr, Hira… toucher

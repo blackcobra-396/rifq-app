@@ -61,6 +61,8 @@ import type { PrayerTimes } from "./types";
 import RamadanProgram from "./RamadanProgram";
 import Qibla from "./Qibla";
 import Quiz from "./Quiz";
+import Sira from "./Sira";
+import Games from "./Games";
 
 type Tab = "today" | "adhkar" | "library" | "tasbih" | "settings";
 const prayers: PrayerName[] = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
@@ -87,7 +89,7 @@ export default function App() {
   const [times, setTimes] = useState<PrayerTimes | null>(null);
   const [timesLoading, setTimesLoading] = useState(false);
   const [notice, setNotice] = useState("");
-  const [libraryView, setLibraryView] = useState<"hadiths" | "quran" | "quiz">("hadiths");
+  const [libraryView, setLibraryView] = useState<"hadiths" | "quran" | "sira" | "quiz" | "games">("hadiths");
   const [hadithFilter, setHadithFilter] = useState<string>("all");
   const [openHadith, setOpenHadith] = useState<string | null>(null);
   const [hizb, setHizb] = useState(1);
@@ -789,13 +791,27 @@ export default function App() {
                     : "Coran · 60 hizb"}
               </button>
               <button
+                className={libraryView === "sira" ? "selected" : ""}
+                onClick={() => setLibraryView("sira")}
+              >
+                {lang === "ar" ? "💛 النبي ﷺ" : lang === "en" ? "💛 Prophet ﷺ" : "💛 Prophète ﷺ"}
+              </button>
+              <button
                 className={libraryView === "quiz" ? "selected" : ""}
                 onClick={() => setLibraryView("quiz")}
               >
                 {lang === "ar" ? "🧒 مسابقة" : lang === "en" ? "🧒 Quiz" : "🧒 Quiz"}
               </button>
+              <button
+                className={libraryView === "games" ? "selected" : ""}
+                onClick={() => setLibraryView("games")}
+              >
+                {lang === "ar" ? "🎮 ألعاب" : lang === "en" ? "🎮 Games" : "🎮 Jeux"}
+              </button>
             </div>
+            {libraryView === "sira" && <Sira lang={lang} />}
             {libraryView === "quiz" && <Quiz lang={lang} />}
+            {libraryView === "games" && <Games lang={lang} />}
             {libraryView === "hadiths" && (
               <>
                 <p className="muted">
