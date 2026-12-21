@@ -11,7 +11,8 @@ export const translations = {
   beforeReminder:"Avant la prière", afterReminder:"Après la prière", daytimeReminder:"Petit rappel dans la journée", language:"Langue", noReset:"Tes progrès restent avec toi, même après une pause.",
   source:"Source", transliteration:"Translittération", translation:"Traduction", todayProgress:"Aujourd'hui", encouragement:"Tu peux reprendre ici, sans te juger.", saved:"Enregistré sur cet appareil.",
   notificationsInfo:"Les horaires sont calculés selon la ville et la méthode choisies. Les notifications dépendent des autorisations et réglages Android.",
-  permission:"Autoriser les notifications", notificationTest:"Envoyer un rappel de test", easyOn:"Activé", easyOff:"Désactivé", installNote:"Version prête pour Capacitor et Android."
+  permission:"Autoriser les notifications", notificationTest:"Envoyer un rappel de test", easyOn:"Activé", easyOff:"Désactivé", installNote:"Version prête pour Capacitor et Android.",
+  splashSalawat:"Ô Allah, prie et salue notre Prophète Muhammad ﷺ", splashSadaqa:"Cette application est une sadaqa jariya (aumône continue) pour ma famille.", splashContinue:"Continuer"
  },
  en: {
   appName:"RIFQ", tagline:"Move gently, one prayer at a time.", today:"My day", adhkar:"Morning & evening", library:"Library", tasbih:"Tasbih", settings:"Settings",
@@ -24,7 +25,8 @@ export const translations = {
   beforeReminder:"Before prayer", afterReminder:"After prayer", daytimeReminder:"A gentle daytime reminder", language:"Language", noReset:"Your progress stays with you, even after a pause.",
   source:"Source", transliteration:"Transliteration", translation:"Translation", todayProgress:"Today", encouragement:"You can begin again here, without judging yourself.", saved:"Saved on this device.",
   notificationsInfo:"Prayer times use your selected city and calculation method. Notifications depend on Android permissions and settings.",
-  permission:"Allow notifications", notificationTest:"Send a test reminder", easyOn:"On", easyOff:"Off", installNote:"Ready for Capacitor and Android."
+  permission:"Allow notifications", notificationTest:"Send a test reminder", easyOn:"On", easyOff:"Off", installNote:"Ready for Capacitor and Android.",
+  splashSalawat:"O Allah, send blessings and peace upon our Prophet Muhammad ﷺ", splashSadaqa:"This app is a sadaqa jariya (ongoing charity) for my family.", splashContinue:"Continue"
  },
  ar: {
   appName:"رِفق", tagline:"تقدّم برفق، صلاةً بعد صلاة.", today:"يومي", adhkar:"أذكار الصباح والمساء", library:"المكتبة", tasbih:"التسبيح", settings:"الإعدادات",
@@ -37,7 +39,8 @@ export const translations = {
   beforeReminder:"قبل الصلاة", afterReminder:"بعد الصلاة", daytimeReminder:"تذكير لطيف خلال اليوم", language:"اللغة", noReset:"يبقى تقدمك معك حتى بعد الانقطاع.",
   source:"المصدر", transliteration:"النطق", translation:"المعنى", todayProgress:"اليوم", encouragement:"يمكنك البدء من هنا دون لوم نفسك.", saved:"تم الحفظ على هذا الجهاز.",
   notificationsInfo:"تُحسب المواقيت حسب المدينة وطريقة الحساب المختارة. تعتمد الإشعارات على أذونات وإعدادات أندرويد.",
-  permission:"السماح بالإشعارات", notificationTest:"إرسال تذكير تجريبي", easyOn:"مفعّل", easyOff:"متوقف", installNote:"جاهز للربط مع Capacitor وأندرويد."
+  permission:"السماح بالإشعارات", notificationTest:"إرسال تذكير تجريبي", easyOn:"مفعّل", easyOff:"متوقف", installNote:"جاهز للربط مع Capacitor وأندرويد.",
+  splashSalawat:"", splashSadaqa:"", splashContinue:"متابعة"
  }
 } satisfies Record<Lang, Record<string,string>>;
 export const t = (lang: Lang, key: keyof typeof translations.fr) => translations[lang][key] ?? translations.fr[key];

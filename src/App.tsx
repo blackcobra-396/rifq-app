@@ -93,6 +93,25 @@ export default function App() {
     const h = new Date().getHours();
     return h >= 5 && h < 18 ? "morning" : "evening";
   });
+  // Écran d'ouverture : à chaque lancement, la prière sur le Prophète ﷺ
+  // et la mention de sadaqa jariya pour la famille de Reda.
+  // Affichage court, toucher ou bouton pour continuer, jamais bloquant.
+  const [showSplash, setShowSplash] = useState(true);
+  const [splashLeaving, setSplashLeaving] = useState(false);
+  const splashTimer = useRef<number | null>(null);
+  const dismissSplash = () => {
+    if (splashLeaving) return;
+    if (splashTimer.current) window.clearTimeout(splashTimer.current);
+    setSplashLeaving(true);
+    window.setTimeout(() => setShowSplash(false), 380);
+  };
+  useEffect(() => {
+    splashTimer.current = window.setTimeout(() => dismissSplash(), 4500);
+    return () => {
+      if (splashTimer.current) window.clearTimeout(splashTimer.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [selectedAyah, setSelectedAyah] = useState<QuranAyah | null>(null);
   const [verseDetail, setVerseDetail] = useState<VerseDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -150,7 +169,51 @@ export default function App() {
     }, delay);
     return () => window.clearTimeout(timer);
   }, [data?.prayerTimes, data?.prayerTimesDate, data?.adhan]);
-  if (!data) return <div className="loading">رِفق</div>;
+  const splash = showSplash ? (
+    <div
+      className={`splash splash-${mushafTheme}${splashLeaving ? " splash-leaving" : ""}`}
+      role="dialog"
+      aria-label="اللهم صلِّ وسلِّم على نبينا محمد ﷺ"
+      onClick={dismissSplash}
+    >
+      <div className="splash-inner">
+        <img className="splash-logo" src="/logo.svg" alt="RIFQ · رِفق" />
+        <p className="splash-salawat" dir="rtl" lang="ar">
+          اللهم صلِّ وسلِّم على نبينا محمد ﷺ
+        </p>
+        {t(lang, "splashSalawat") && (
+          <p className="splash-salawat-tr" dir={dir}>
+            {t(lang, "splashSalawat")}
+          </p>
+        )}
+        <div className="splash-divider" aria-hidden="true">
+          <span />
+          <i>✦</i>
+          <span />
+        </div>
+        <p className="splash-sadaqa" dir="rtl" lang="ar">
+          هذه التطبيق صدقة جارية لعائلتي
+        </p>
+        {t(lang, "splashSadaqa") && (
+          <p className="splash-sadaqa-tr" dir={dir}>
+            {t(lang, "splashSadaqa")}
+          </p>
+        )}
+        <button
+          type="button"
+          className="splash-button"
+          dir={dir}
+          onClick={(e) => {
+            e.stopPropagation();
+            dismissSplash();
+          }}
+        >
+          {t(lang, "splashContinue")}
+        </button>
+      </div>
+    </div>
+  ) : null;
+  if (!data) return splash ?? <div className="loading">رِفق</div>;
   const tr = (key: keyof typeof translations.fr) => t(lang, key);
   const update = (patch: Partial<RifqData>) =>
     setData((d) => (d ? { ...d, ...patch } : d));
@@ -400,6 +463,7 @@ export default function App() {
     times ?? (data.prayerTimesDate === today ? data.prayerTimes : null);
   return (
     <main dir={dir} className="app-shell">
+      {splash}
       <header className="topbar">
         <div className="brand">
           <img className="brand-mark" src="/logo.svg" alt="RIFQ" />
