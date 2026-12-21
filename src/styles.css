@@ -86,3 +86,23 @@
 @keyframes splashIn{from{opacity:0}to{opacity:1}}
 @keyframes splashRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.splash,.splash-inner{animation:none}.splash-leaving{transition:none}}
+
+/* Programme Ramadan : Coran en 30 jours, en douceur */
+.ramadan-card{border-color:#514735;background:linear-gradient(160deg,#221f2e,#1a1c29 65%)}
+.ramadan-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px}
+.ramadan-head strong{color:#e5ca8b;font-size:15px}
+.ramadan-head span{font-size:11px;color:#aaa6ae}
+.ramadan-progress{height:10px;border-radius:999px;background:#2c2e40;border:1px solid #3d3a4d;overflow:hidden;margin:10px 0}
+.ramadan-progress>div{height:100%;border-radius:999px;background:linear-gradient(90deg,#3f6b4f,#d7bd7d);transition:width .4s ease}
+.ramadan-status{color:#cfc9b8!important}
+.ramadan-goal{font-weight:700;color:#e4ca8e!important}
+.ramadan-sessions{display:grid;gap:8px;margin:10px 0}
+.ramadan-session{display:flex;align-items:center;gap:11px;padding:10px 12px;background:#1c1e2c;border:1px solid #343546;border-radius:14px}
+.ramadan-session-name{flex:1}
+.ramadan-session-name strong{display:block;font-size:13px}
+.ramadan-session-name small{display:block;color:#92909d;font-size:11px;margin-top:2px}
+.ramadan-session .chip,.ramadan-actions .chip{display:inline-flex;align-items:center;gap:6px}
+.ramadan-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.ramadan-actions .chip:disabled{opacity:.4;cursor:default}
+.ramadan-reset{margin-top:14px}
+input[type=date].wide-select{color-scheme:dark}

@@ -58,6 +58,7 @@ import {
   nextPrayer,
 } from "./prayerTimes";
 import type { PrayerTimes } from "./types";
+import RamadanProgram from "./RamadanProgram";
 
 type Tab = "today" | "adhkar" | "library" | "tasbih" | "settings";
 const prayers: PrayerName[] = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
@@ -912,6 +913,12 @@ export default function App() {
                       ? "القرآن الكريم كاملاً في ستين حزباً، كمصحف حقيقي: اسحب يميناً للصفحة التالية ويساراً للسابقة. اضغط على أي آية فيظهر معناها في فقاعة مع التفسير الميسر."
                       : "The complete Quran in 60 hizb, like a real mushaf: swipe right for the next page, left to go back. Tap any verse and its meaning appears in a bubble in your language."}
                 </p>
+                <RamadanProgram
+                  lang={lang}
+                  plan={data.ramadan}
+                  onChange={(ramadan) => update({ ramadan })}
+                  onOpenPage={(n) => openPage(n)}
+                />
                 <div className="hizb-grid" role="list" aria-label="60 hizb">
                   {Array.from({ length: 60 }, (_, i) => i + 1).map((n) => (
                     <button

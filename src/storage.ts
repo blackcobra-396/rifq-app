@@ -7,7 +7,8 @@ const defaults: RifqData = {
  easyMode:false, easyTarget:1, city:"", country:"France", calculationMethod:12, asrSchool:0, prayerTimes:null, prayerTimesDate:"",
  reminders:{morning:false,evening:false,beforePrayer:false,afterPrayer:false,daytime:false},
  adhan:{Fajr:true,Dhuhr:true,Asr:true,Maghrib:true,Isha:true},
- latitude:null, longitude:null, lastHizb:1, lastPage:1
+ latitude:null, longitude:null, lastHizb:1, lastPage:1,
+ ramadan:{startDate:"",pagesRead:0,reminder:false,anchorDate:"",anchorStart:0,anchorTarget:0,sessionsDone:[false,false,false,false,false]}
 };
 export const todayKey = () => {
  const d = new Date();
@@ -22,7 +23,7 @@ export async function loadData(): Promise<RifqData> {
   if (!raw) raw = Capacitor.isNativePlatform() ? (await Preferences.get({key:"rifq-data-v1"})).value : localStorage.getItem("rifq-data-v1");
   if (!raw) return defaults;
   const parsed = JSON.parse(raw) as Partial<RifqData>;
-  return {...defaults,...parsed, reminders:{...defaults.reminders,...parsed.reminders}, adhan:{...defaults.adhan,...parsed.adhan}, prayerDays:parsed.prayerDays??{}, dhikrCounts:parsed.dhikrCounts??{}};
+  return {...defaults,...parsed, reminders:{...defaults.reminders,...parsed.reminders}, adhan:{...defaults.adhan,...parsed.adhan}, ramadan:{...defaults.ramadan,...parsed.ramadan}, prayerDays:parsed.prayerDays??{}, dhikrCounts:parsed.dhikrCounts??{}};
  } catch { return defaults; }
 }
 export async function saveData(data:RifqData) {
