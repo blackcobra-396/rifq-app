@@ -59,6 +59,8 @@ import {
 } from "./prayerTimes";
 import type { PrayerTimes } from "./types";
 import RamadanProgram from "./RamadanProgram";
+import Qibla from "./Qibla";
+import Quiz from "./Quiz";
 
 type Tab = "today" | "adhkar" | "library" | "tasbih" | "settings";
 const prayers: PrayerName[] = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
@@ -85,7 +87,7 @@ export default function App() {
   const [times, setTimes] = useState<PrayerTimes | null>(null);
   const [timesLoading, setTimesLoading] = useState(false);
   const [notice, setNotice] = useState("");
-  const [libraryView, setLibraryView] = useState<"hadiths" | "quran">("hadiths");
+  const [libraryView, setLibraryView] = useState<"hadiths" | "quran" | "quiz">("hadiths");
   const [hadithFilter, setHadithFilter] = useState<string>("all");
   const [openHadith, setOpenHadith] = useState<string | null>(null);
   const [hizb, setHizb] = useState(1);
@@ -676,6 +678,14 @@ export default function App() {
                 </span>
               </div>
             </div>
+            <Qibla
+              lang={lang}
+              city={data.city}
+              country={data.country}
+              latitude={data.latitude}
+              longitude={data.longitude}
+              onPosition={(latitude, longitude) => update({ latitude, longitude, city: "" })}
+            />
             <div className="soft-card">
               <div className="card-title">
                 <RotateCcw size={18} />
@@ -778,7 +788,14 @@ export default function App() {
                     ? "Quran · 60 hizb"
                     : "Coran · 60 hizb"}
               </button>
+              <button
+                className={libraryView === "quiz" ? "selected" : ""}
+                onClick={() => setLibraryView("quiz")}
+              >
+                {lang === "ar" ? "🧒 مسابقة" : lang === "en" ? "🧒 Quiz" : "🧒 Quiz"}
+              </button>
             </div>
+            {libraryView === "quiz" && <Quiz lang={lang} />}
             {libraryView === "hadiths" && (
               <>
                 <p className="muted">

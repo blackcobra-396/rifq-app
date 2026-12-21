@@ -106,3 +106,37 @@
 .ramadan-actions .chip:disabled{opacity:.4;cursor:default}
 .ramadan-reset{margin-top:14px}
 input[type=date].wide-select{color-scheme:dark}
+
+/* Boussole Qibla */
+.qibla-card{border-color:#514735;background:linear-gradient(160deg,#1d2430,#1a1c29 65%)}
+.qibla-angle{color:#e5ca8b}
+.qibla-dial{position:relative;width:230px;height:230px;margin:16px auto;border-radius:50%;border:1px solid #8e7950;background:radial-gradient(circle,#29283a,#171927);box-shadow:0 0 0 9px #c5a96c0b,0 0 0 19px #c5a96c08}
+.qibla-dial.qibla-aligned{border-color:#7fae8f;box-shadow:0 0 0 9px #3f6b4f22,0 0 0 19px #3f6b4f14}
+.qibla-n,.qibla-e,.qibla-s,.qibla-w{position:absolute;font-size:12px;font-weight:700;color:#a7a3ad}
+.qibla-n{top:9px;left:50%;transform:translateX(-50%);color:#e4ca8e}
+.qibla-s{bottom:9px;left:50%;transform:translateX(-50%)}
+.qibla-e{right:12px;top:50%;transform:translateY(-50%)}
+.qibla-w{left:12px;top:50%;transform:translateY(-50%)}
+.qibla-needle{position:absolute;left:50%;top:50%;width:3px;height:92px;border-radius:3px;background:linear-gradient(180deg,#d7bd7d,#d7bd7d00);transform-origin:50% 100%;transition:transform .25s ease}
+.qibla-kaaba{position:absolute;top:-30px;left:50%;transform:translateX(-50%);font-size:26px;line-height:1}
+.qibla-center{position:absolute;left:50%;top:50%;width:13px;height:13px;border-radius:50%;background:#d7bd7d;border:2px solid #181923;transform:translate(-50%,-50%)}
+.qibla-status{text-align:center}
+
+/* Quiz coranique */
+.quiz-card{border-color:#514735;background:linear-gradient(160deg,#221f2e,#1a1c29 65%)}
+.quiz-level{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:start}
+.quiz-level small{font-weight:500;opacity:.75}
+.quiz-head{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#aaa6ae;flex-wrap:wrap}
+.quiz-question{font-size:17px!important;line-height:1.65!important;color:#f3f0e9!important;font-weight:600;margin:14px 0}
+.quiz-options{display:grid;gap:9px}
+.quiz-option{border:1px solid #454453;background:#242635;color:#f0e7d5;border-radius:14px;padding:13px 15px;font-size:14px;text-align:start;cursor:pointer}
+.quiz-option:active{transform:scale(.99)}
+.quiz-option.quiz-right{background:#254d40;border-color:#427f68;color:#c9f0d9;font-weight:700}
+.quiz-option.quiz-wrong{background:#4d2a2a;border-color:#8e4a4a;color:#f2c9c9}
+.quiz-option.quiz-dim{opacity:.5}
+.quiz-explain{margin-top:14px;border-top:1px solid #343546;padding-top:12px}
+.quiz-explain strong{color:#e4ca8e;font-size:13px}
+.quiz-explain p{font-size:13px;line-height:1.7;color:#e0dde2}
+.quiz-explain small{color:#8f8c99;font-size:11px}
+.quiz-result{text-align:center}
+.quiz-final-score{font-size:42px;font-weight:700;color:#e5ca8b;margin:10px 0}
