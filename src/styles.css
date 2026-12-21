@@ -168,3 +168,24 @@ input[type=date].wide-select{color-scheme:dark}
 .memory-card small{font-size:9px;color:#a8a6b0}
 .memory-open{background:#2c2a3d;border-color:#8e7950}
 .memory-matched{background:#254d40;border-color:#427f68;color:#c9f0d9}
+
+/* Grande bibliothèque de jeux */
+.game-chip-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.game-chip{border:1px solid #454453;background:#242635;color:#f0e7d5;border-radius:999px;padding:9px 14px;font-size:13px;cursor:pointer}
+.game-chip-on{background:#d7bd7d;color:#1b1b24;border-color:#d7bd7d;font-weight:700}
+.game-chip:disabled{opacity:.55;cursor:default}
+.game-selected{background:#343044!important;border-color:#d7bd7d!important;color:#e4ca8e!important;font-weight:700}
+.match-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.match-col{display:grid;gap:9px;align-content:start}
+.ramadan-days{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:12px 0}
+.ramadan-days .game-chip{padding:10px 4px;text-align:center}
+.sira-map{position:relative;height:340px;border:1px solid #454453;border-radius:16px;margin-top:12px;overflow:hidden;background:linear-gradient(115deg,#1d2b3a 0%,#1d2b3a 34%,#2b2a38 35%,#33302a 100%)}
+.sira-map-sea{position:absolute;left:4%;top:46%;transform:rotate(-38deg);color:#7fa8c9;font-size:11px;letter-spacing:.08em}
+.sira-pin{position:absolute;transform:translate(-50%,-50%);background:none;border:0;font-size:20px;cursor:pointer;display:flex;flex-direction:column;align-items:center;padding:2px}
+.sira-pin small{font-size:9px;color:#f0e7d5;background:#171925cc;border-radius:6px;padding:1px 5px;white-space:nowrap}
+.sira-pin-right{filter:drop-shadow(0 0 6px #5fd68a)}
+.sira-pin-wrong{filter:drop-shadow(0 0 6px #e05f5f);opacity:.75}
+.word-grid{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;margin-top:12px}
+.word-cell{aspect-ratio:1;border:1px solid #454453;background:#242635;color:#f0e7d5;border-radius:9px;font-size:15px;font-weight:600;cursor:pointer;padding:0}
+.word-cell-on{background:#254d40;border-color:#427f68;color:#c9f0d9}
+.word-progress{text-align:center;font-size:20px!important;letter-spacing:.2em;color:#e5ca8b!important;font-weight:700}

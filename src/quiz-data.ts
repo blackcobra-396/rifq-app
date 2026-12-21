@@ -1,11 +1,16 @@
 import type { Lang } from "./types";
+import { extraQuizQuestions } from "./quiz-bank";
 
 // Quiz coranique Rifq : questions vérifiées, sources citées, aucun contenu
 // inventé. Niveaux enfant / adulte, FR/EN/AR. Les réponses sont mélangées
 // à chaque partie dans Quiz.tsx.
 export type QuizLevel = "child" | "adult";
+export type QuizTheme = "coran" | "prophetes" | "sira" | "priere" | "ramadan" | "hadiths";
 export interface QuizQuestion {
+  id: string;
   level: QuizLevel;
+  theme: QuizTheme;
+  difficulty: 1 | 2 | 3;
   q: Record<Lang, string>;
   options: Record<Lang, string[]>;
   answer: number; // index dans options (avant mélange)
@@ -21,7 +26,10 @@ const Q = (
   explain: [string, string, string],
   source: string,
 ): QuizQuestion => ({
+  id: "",
   level,
+  theme: "coran",
+  difficulty: level === "child" ? 1 : 2,
   q: { fr: q[0], en: q[1], ar: q[2] },
   options: { fr: options[0], en: options[1], ar: options[2] },
   answer,
@@ -29,7 +37,7 @@ const Q = (
   source,
 });
 
-export const quizQuestions: QuizQuestion[] = [
+const baseQuizQuestions: QuizQuestion[] = [
   // ---------- Enfants ----------
   Q("child",
     ["Quelle est la première sourate du Coran ?", "What is the first surah of the Quran?", "ما هي أول سورة في القرآن؟"],
@@ -216,3 +224,20 @@ export const quizQuestions: QuizQuestion[] = [
     ["30 juz, chacun divisé en 2 hizb : 60 hizb au total.", "30 juz, each split into 2 hizb: 60 hizb in total.", "٣٠ جزءاً، كل جزء حزبين: ٦٠ حزباً."],
     "Mushaf de Médine"),
 ];
+
+// Thèmes des 24 questions d'origine (12 enfants puis 12 adultes, dans l'ordre).
+const baseThemes: QuizTheme[] = [
+  "coran", "priere", "prophetes", "prophetes", "coran", "prophetes",
+  "coran", "coran", "ramadan", "prophetes", "prophetes", "coran",
+  "coran", "coran", "coran", "coran", "prophetes", "ramadan",
+  "sira", "sira", "sira", "hadiths", "sira", "coran",
+];
+baseQuizQuestions.forEach((q, i) => {
+  q.id = `base-${i + 1}`;
+  q.theme = baseThemes[i] ?? "coran";
+});
+
+// Grande banque : questions d'origine + banque élargie (quiz-bank.ts),
+// 6 thèmes, enfants et adultes, 3 difficultés. Les parties tirent
+// 10 questions sans répéter celles déjà vues tant qu'il en reste.
+export const quizQuestions: QuizQuestion[] = [...baseQuizQuestions, ...extraQuizQuestions];

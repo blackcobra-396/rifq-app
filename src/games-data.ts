@@ -1,10 +1,12 @@
 import type { Lang } from "./types";
+import { extraRiddles, extraAllahNames } from "./games-bank";
 
 // Jeux Rifq : « Qui suis-je ? » (prophètes, indices progressifs) et
 // Memory des noms d'Allah (nom + sens). Questions vérifiées, sources
 // citées, aucun minuteur agressif. FR/EN/AR, enfants et grands.
 export interface ProphetRiddle {
   name: Record<Lang, string>;
+  kind: "prophet" | "companion";
   clues: Record<Lang, string[]>; // du plus difficile au plus facile
   story: Record<Lang, string>;
   source: string;
@@ -16,12 +18,13 @@ const P = (
   source: string,
 ): ProphetRiddle => ({
   name: { fr: name[0], en: name[1], ar: name[2] },
+  kind: "prophet",
   clues: { fr, en, ar },
   story: { fr: story[0], en: story[1], ar: story[2] },
   source,
 });
 
-export const prophetRiddles: ProphetRiddle[] = [
+const baseProphetRiddles: ProphetRiddle[] = [
   P(["Adam", "Adam", "آدم"],
     ["Allah m'a créé de terre et a soufflé en moi de Son esprit.",
      "Les anges se sont prosternés devant moi, sauf Iblis qui a refusé par orgueil.",
@@ -202,7 +205,7 @@ export interface AllahName {
 const N = (ar: string, translit: string, fr: string, en: string, arMeaning: string, source: string): AllahName => ({
   ar, translit, meaning: { fr, en, ar: arMeaning }, source,
 });
-export const allahNames: AllahName[] = [
+const baseAllahNames: AllahName[] = [
   N("الرحمن", "Ar-Rahman", "Le Tout Miséricordieux", "The Most Merciful", "ذو الرحمة الواسعة", "Coran 1:3"),
   N("الرحيم", "Ar-Rahim", "Le Très Miséricordieux", "The Most Compassionate", "المنعم برحمته على عباده", "Coran 1:3"),
   N("الملك", "Al-Malik", "Le Roi, le Souverain", "The King, the Sovereign", "مالك كل شيء والمتصرف فيه", "Coran 59:23"),
@@ -216,3 +219,7 @@ export const allahNames: AllahName[] = [
   N("الحكيم", "Al-Hakim", "Le Sage", "The All-Wise", "الذي يضع كل شيء في موضعه", "Coran 2:32"),
   N("الودود", "Al-Wadud", "Le Très Aimant", "The Most Loving", "المحب لعباده الصالحين", "Coran 11:90"),
 ];
+
+// Bibliothèque élargie : prophètes + compagnons, et 36 noms d'Allah.
+export const prophetRiddles: ProphetRiddle[] = [...baseProphetRiddles, ...extraRiddles];
+export const allahNames: AllahName[] = [...baseAllahNames, ...extraAllahNames];
