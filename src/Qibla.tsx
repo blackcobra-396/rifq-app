@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Compass, MapPin } from "lucide-react";
-import { Geolocation } from "@capacitor/geolocation";
+import { getCurrentPosition } from "./geolocation";
 import type { Lang } from "./types";
 
 // Boussole Qibla : direction de la Kaaba calculée depuis la position GPS
@@ -67,7 +67,7 @@ const L = {
     noSensor:
       "حساس البوصلة غير متاح هنا: الزاوية أعلاه هي الاتجاه الدقيق من الشمال. في هاتفك، اسمح بالحساس إذا طُلب منك.",
     calibrate:
-      "للمعايرة: حرّك الهاتف على شكل رقم ٨، بعيداً عن المغناطيس والسيارات والمعادن، وأمسكه مستوياً.",
+      "للمعايرة: حرّك الهاتف على شكل رقم 8، بعيداً عن المغناطيس والسيارات والمعادن، وأمسكه مستوياً.",
     useGps: "استعمال موقعي (GPS)",
     locating: "جارٍ تحديد الموقع…",
     needPlace: "أدخل مدينتك في الإعدادات أو استعمل GPS لحساب قبلتك.",
@@ -104,6 +104,8 @@ export default function Qibla({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const listening = useRef(false);
+  const handlerRef = useRef<((e: DeviceOrientationEvent) => void) | null>(null);
+  const absoluteSeen = useRef(false);
 
   // Ville choisie : coordonnées via AlAdhan (même source que les horaires).
   useEffect(() => {
@@ -133,11 +135,23 @@ export default function Qibla({
     if (listening.current) return;
     const handler = (e: DeviceOrientationEvent) => {
       const anyE = e as any;
+      // Priorité au cap absolu (deviceorientationabsolute /
+      // webkitCompassHeading iOS) : un événement relatif ne doit jamais
+      // écraser un cap absolu déjà reçu, sinon l'aiguille saute.
+      const isAbsolute =
+        e.type === "deviceorientationabsolute" ||
+        (e as any).absolute === true ||
+        typeof anyE.webkitCompassHeading === "number";
+      if (!isAbsolute && absoluteSeen.current) return;
       let h: number | null = null;
       if (typeof anyE.webkitCompassHeading === "number") h = anyE.webkitCompassHeading;
       else if (e.alpha != null) h = (360 - e.alpha) % 360;
-      if (h != null && Number.isFinite(h)) setHeading(h);
+      if (h != null && Number.isFinite(h)) {
+        if (isAbsolute) absoluteSeen.current = true;
+        setHeading(h);
+      }
     };
+    handlerRef.current = handler;
     window.addEventListener("deviceorientationabsolute" as any, handler as any);
     window.addEventListener("deviceorientation", handler);
     listening.current = true;
@@ -147,6 +161,17 @@ export default function Qibla({
     const DOE = (window as any).DeviceOrientationEvent;
     if (DOE && typeof DOE.requestPermission === "function") setNeedsPermission(true);
     else startSensor();
+    return () => {
+      // Retirer les écouteurs au démontage : sinon ils s'accumulent à
+      // chaque visite de l'accueil et mettent à jour un composant mort.
+      if (handlerRef.current) {
+        window.removeEventListener("deviceorientationabsolute" as any, handlerRef.current as any);
+        window.removeEventListener("deviceorientation", handlerRef.current);
+        handlerRef.current = null;
+      }
+      listening.current = false;
+      absoluteSeen.current = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -165,12 +190,9 @@ export default function Qibla({
     setBusy(true);
     setError("");
     try {
-      const permission = await Geolocation.requestPermissions();
-      if (permission.location !== "granted" && permission.coarseLocation !== "granted")
-        throw new Error("GEO_DENIED");
-      const p = await Geolocation.getCurrentPosition({ timeout: 15000 });
-      setPos({ lat: p.coords.latitude, lon: p.coords.longitude, place: "GPS" });
-      onPosition(p.coords.latitude, p.coords.longitude);
+      const p = await getCurrentPosition(15000);
+      setPos({ lat: p.latitude, lon: p.longitude, place: "GPS" });
+      onPosition(p.latitude, p.longitude);
     } catch {
       setError(t.gpsFail);
     } finally {

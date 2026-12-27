@@ -10,7 +10,8 @@
     "cap:add:android": "npx cap add android",
     "cap:sync": "npm run build && npx cap sync android",
     "android": "npx cap open android",
-    "capacitor:sync:after": "node scripts/apply-android-icons.mjs"
+    "capacitor:sync:after": "node scripts/apply-android-icons.mjs",
+    "build:web-single": "node scripts/build-web-single.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",

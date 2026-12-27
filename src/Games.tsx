@@ -62,7 +62,7 @@ const L = {
     orderIntroSira: "Touche les événements dans l'ordre chronologique, du premier au dernier.",
     orderWrong: "Pas celui-là pour le moment, réfléchis doucement. 🌱",
     placesIntro: "Lis la description, puis touche le bon lieu sur la carte.",
-    ramadanIntro: "Choisis un jour : 3 questions à faire en famille le soir, après l'iftar.",
+    ramadanIntro: "Choisis un jour : 3 questions à faire en famille le soir, après l'iftar. Questions Ramadan d'abord, puis découverte des autres thèmes, sans répétition sur les 30 jours.",
     ramadanDay: (n: number) => `Jour ${n}`,
     wordsIntro: "Touche les lettres dans l'ordre pour former le mot caché.",
     wordsClue: "Indice",
@@ -116,7 +116,7 @@ const L = {
     orderIntroSira: "Tap the events in chronological order, from first to last.",
     orderWrong: "Not that one yet; think gently. 🌱",
     placesIntro: "Read the description, then tap the right place on the map.",
-    ramadanIntro: "Choose a day: 3 questions to do with the family in the evening, after iftar.",
+    ramadanIntro: "Choose a day: 3 questions to do with the family in the evening, after iftar. Ramadan questions first, then other themes, with no repeats over the 30 days.",
     ramadanDay: (n: number) => `Day ${n}`,
     wordsIntro: "Tap the letters in order to form the hidden word.",
     wordsClue: "Clue",
@@ -140,14 +140,14 @@ const L = {
     games: {
       daily: ["📅 سؤال اليوم", "سؤال كل يوم برفق، لتتعلم خطوة بعد خطوة."],
       who: ["🤔 من أنا؟", "خمّن النبي أو الصحابي بالدلائل، من الأصعب إلى الأسهل."],
-      memory: ["🃏 ذاكرة أسماء الله", "طابق كل اسم من أسماء الله مع معناه، ٣٦ اسماً للاكتشاف."],
+      memory: ["🃏 ذاكرة أسماء الله", "طابق كل اسم من أسماء الله مع معناه، 36 اسماً للاكتشاف."],
       verse: ["📖 أكمل الآية", "جد الكلمة الناقصة في آيات معروفة."],
       truefalse: ["⚖️ صح أم خطأ؟", "عبارات عن الدين: صح أم خطأ؟ والشرح يتبع دائماً."],
       match: ["🧩 طابق النبي", "اربط كل نبي بمعجزته أو ابتلائه."],
       surahOrder: ["🔢 ترتيب السور", "أعد السور إلى ترتيبها في المصحف."],
       siraOrder: ["🕰️ ترتيب السيرة", "رتّب أحداث حياة النبي ﷺ بالترتيب."],
       places: ["🗺️ خريطة أماكن السيرة", "المس المكان الصحيح على الخريطة: مكة، المدينة، بدر، حراء…"],
-      ramadan: ["🌙 تحدي رمضان العائلي", "٣٠ يوماً، ٣ أسئلة كل مساء مع العائلة."],
+      ramadan: ["🌙 تحدي رمضان العائلي", "30 يوماً، 3 أسئلة كل مساء مع العائلة."],
       words: ["🔤 الكلمات المخفية", "جد الكلمات المخفية في الشبكة حرفاً حرفاً."],
     } as Record<string, [string, string]>,
     prophets: "🕊️ الأنبياء",
@@ -170,7 +170,7 @@ const L = {
     orderIntroSira: "المس الأحداث بالترتيب الزمني، من الأول إلى الأخير.",
     orderWrong: "ليس هذا الآن، فكّر برفق. 🌱",
     placesIntro: "اقرأ الوصف، ثم المس المكان الصحيح على الخريطة.",
-    ramadanIntro: "اختر يوماً: ٣ أسئلة مع العائلة في المساء بعد الإفطار.",
+    ramadanIntro: "اختر يوماً: 3 أسئلة مع العائلة في المساء بعد الإفطار. أسئلة رمضان أولاً ثم مواضيع أخرى، دون تكرار خلال 30 يوماً.",
     ramadanDay: (n: number) => `اليوم ${n}`,
     wordsIntro: "المس الحروف بالترتيب لتكوين الكلمة المخفية.",
     wordsClue: "الدليل",
@@ -200,12 +200,20 @@ function Result({ lang, score, total, onAgain, onBack }: {
 interface McqItem {
   q: string; options: string[]; answer: number; explain: string; source: string;
 }
+function shuffleMcq(items: McqItem[]): McqItem[] {
+  return shuffle(items).map((it) => {
+    const order = shuffle(it.options.map((_, i) => i));
+    return { ...it, options: order.map((i) => it.options[i]), answer: order.indexOf(it.answer) };
+  });
+}
 function McqRound({ lang, title, items, gameId, onBack, onFinish }: {
   lang: Lang; title: string; items: McqItem[]; gameId: string;
   onBack: () => void; onFinish?: (score: number) => void;
 }) {
   const t = L[lang];
-  const [round, setRound] = useState(items);
+  // Options mélangées dès la première partie (pas seulement au rejeu),
+  // sinon la bonne réponse est trop souvent à sa place d'origine.
+  const [round, setRound] = useState<McqItem[]>(() => shuffleMcq(items));
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [score, setScore] = useState(0);
@@ -214,10 +222,7 @@ function McqRound({ lang, title, items, gameId, onBack, onFinish }: {
   const current = round[index];
 
   const restart = () => {
-    setRound(shuffle(items).map((it) => {
-      const order = shuffle(it.options.map((_, i) => i));
-      return { ...it, options: order.map((i) => it.options[i]), answer: order.indexOf(it.answer) };
-    }));
+    setRound(shuffleMcq(items));
     setIndex(0); setPicked(null); setScore(0); setDone(false); recorded.current = false;
   };
   const pick = (i: number) => {
@@ -276,31 +281,45 @@ function McqRound({ lang, title, items, gameId, onBack, onFinish }: {
 // ---------- Quiz du jour ----------
 function DailyQuiz({ lang, onBack }: { lang: Lang; onBack: () => void }) {
   const t = L[lang];
-  const today = new Date().toISOString().slice(0, 10);
-  const dayNumber = Math.floor(Date.now() / 86400000);
-  const question = quizQuestions[dayNumber % quizQuestions.length];
+  // Jour LOCAL (pas UTC) : la question change à minuit chez l'utilisateur.
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const dayNumber = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+  const question = quizQuestions[((dayNumber % quizQuestions.length) + quizQuestions.length) % quizQuestions.length];
   const options = useMemo(() => {
     const order = shuffle(question.options[lang].map((_, i) => i));
-    return { list: order.map((i) => question.options[lang][i]), answer: order.indexOf(question.answer) };
+    return { order, list: order.map((i) => question.options[lang][i]), answer: order.indexOf(question.answer) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question.id, lang]);
-  const [state, setState] = useState<{ date: string; days: number; picked: number | null }>(() => {
+  // Réponse mémorisée par valeur stable (index d'origine de l'option +
+  // id de question), jamais par position dans l'ordre remélangé à chaque
+  // visite, sinon la réponse affichée changeait d'un jour à l'autre visite.
+  const [state, setState] = useState<{ date: string; days: number; pickedOriginal: number | null; done: boolean }>(() => {
     try {
       const raw = localStorage.getItem("rifq-daily-quiz");
       if (raw) {
         const p = JSON.parse(raw);
-        return { date: p.date || "", days: Number(p.days) || 0, picked: p.date === today ? p.picked : null };
+        const sameDay = p.date === today && (p.questionId == null || p.questionId === question.id);
+        return {
+          date: p.date || "",
+          days: Number(p.days) || 0,
+          pickedOriginal: sameDay && typeof p.pickedOriginal === "number" ? p.pickedOriginal : null,
+          // Ancien format (picked = position mélangée, non convertible) :
+          // on garde « fait » sans marquer une mauvaise réponse inventée.
+          done: sameDay && (typeof p.pickedOriginal === "number" || p.picked != null),
+        };
       }
     } catch { /* ignore */ }
-    return { date: "", days: 0, picked: null };
+    return { date: "", days: 0, pickedOriginal: null, done: false };
   });
+  const pickedPos = state.pickedOriginal == null ? null : options.order.indexOf(state.pickedOriginal);
   const pick = (i: number) => {
-    if (state.picked != null) return;
+    if (state.done) return;
     const days = state.date === today ? state.days : state.days + 1;
-    const next = { date: today, days, picked: i };
-    setState(next);
+    const next = { date: today, days, pickedOriginal: options.order[i], questionId: question.id };
+    setState({ date: today, days, pickedOriginal: options.order[i], done: true });
     try { localStorage.setItem("rifq-daily-quiz", JSON.stringify(next)); } catch { /* ignore */ }
-    if (i === options.answer) recordGame("daily", 2, days);
+    if (options.order[i] === question.answer) recordGame("daily", 2, days);
   };
   return (
     <div className="soft-card quiz-card">
@@ -311,17 +330,17 @@ function DailyQuiz({ lang, onBack }: { lang: Lang; onBack: () => void }) {
       <p className="quiz-question">{question.q[lang]}</p>
       <div className="quiz-options">
         {options.list.map((opt, i) => {
-          const cls = state.picked == null ? "" : i === options.answer ? " quiz-right" : i === state.picked ? " quiz-wrong" : " quiz-dim";
+          const cls = !state.done ? "" : i === options.answer ? " quiz-right" : i === pickedPos ? " quiz-wrong" : " quiz-dim";
           return (
-            <button key={i} className={`quiz-option${cls}`} onClick={() => pick(i)} disabled={state.picked != null}>
-              {opt}{state.picked != null && i === options.answer ? " ✓" : state.picked === i ? " ✗" : ""}
+            <button key={i} className={`quiz-option${cls}`} onClick={() => pick(i)} disabled={state.done}>
+              {opt}{state.done && i === options.answer ? " ✓" : i === pickedPos && pickedPos !== options.answer ? " ✗" : ""}
             </button>
           );
         })}
       </div>
-      {state.picked != null && (
+      {state.done && (
         <div className="quiz-explain" aria-live="polite">
-          <strong>{state.picked === options.answer ? t.correct : t.wrong}</strong>
+          <strong>{pickedPos === options.answer ? t.correct : t.wrong}</strong>
           <p>{question.explain[lang]}</p>
           <small>{t.source} : {question.source}</small>
           <p className="muted">{t.dailyDone}</p>
@@ -757,10 +776,15 @@ function RamadanFamily({ lang, onBack }: { lang: Lang; onBack: () => void }) {
   const [doneDays, setDoneDays] = useState<number[]>(() => {
     try { return JSON.parse(localStorage.getItem("rifq-ramadan-family") || "[]"); } catch { return []; }
   });
-  const ramadanPool = useMemo(
-    () => quizQuestions.filter((q) => q.theme === "ramadan"),
-    [],
-  );
+  // Pool élargi : les questions Ramadan d'abord, puis les autres thèmes
+  // en découverte, dans un ordre stable. 30 jours x 3 = 90 questions
+  // sans répétition (le pool Ramadan seul, 16 questions, se répétait
+  // dès le 6e jour).
+  const ramadanPool = useMemo(() => {
+    const ramadan = quizQuestions.filter((q) => q.theme === "ramadan");
+    const others = quizQuestions.filter((q) => q.theme !== "ramadan");
+    return [...ramadan, ...others];
+  }, []);
   if (day == null) {
     return (
       <div className="soft-card quiz-card">
@@ -782,7 +806,7 @@ function RamadanFamily({ lang, onBack }: { lang: Lang; onBack: () => void }) {
     );
   }
   const items: McqItem[] = [0, 1, 2].map((k) => {
-    const q = ramadanPool[(day * 3 + k) % ramadanPool.length];
+    const q = ramadanPool[((day - 1) * 3 + k) % ramadanPool.length];
     return {
       q: q.q[lang], options: q.options[lang], answer: q.answer,
       explain: q.explain[lang], source: q.source,
@@ -790,6 +814,7 @@ function RamadanFamily({ lang, onBack }: { lang: Lang; onBack: () => void }) {
   });
   return (
     <McqRound
+      key={day}
       lang={lang}
       title={`${t.games.ramadan[0]} · ${t.ramadanDay(day)}`}
       items={items}

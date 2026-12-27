@@ -13,7 +13,16 @@ export function apiDate(date = new Date()) {
   return `${String(date.getDate()).padStart(2, "0")}-${String(date.getMonth() + 1).padStart(2, "0")}-${date.getFullYear()}`;
 }
 
+export interface PrayerTimesInfo {
+  times: PrayerTimes;
+  timezone: string; // meta.timezone AlAdhan (fuseau de la ville), "" si absent
+}
+
 function parseTimings(json: any): PrayerTimes {
+  return parseTimingsInfo(json).times;
+}
+
+function parseTimingsInfo(json: any): PrayerTimesInfo {
   if (json.code !== 200 || !json.data?.timings) throw new Error("PRAYER_DATA_INVALID");
   const t = json.data.timings;
   const clean = (value: string) => String(value).match(/\d{1,2}:\d{2}/)?.[0] ?? "";
@@ -25,7 +34,7 @@ function parseTimings(json: any): PrayerTimes {
     Isha: clean(t.Isha),
   };
   if (Object.values(result).some((v) => !v)) throw new Error("PRAYER_DATA_INVALID");
-  return result;
+  return { times: result, timezone: String(json.data?.meta?.timezone ?? "") };
 }
 
 export async function fetchPrayerTimes(
@@ -35,6 +44,16 @@ export async function fetchPrayerTimes(
   school: number,
   date = new Date(),
 ): Promise<PrayerTimes> {
+  return (await fetchPrayerTimesInfo(city, country, method, school, date)).times;
+}
+
+export async function fetchPrayerTimesInfo(
+  city: string,
+  country: string,
+  method: number,
+  school: number,
+  date = new Date(),
+): Promise<PrayerTimesInfo> {
   if (!city.trim() || !country.trim()) throw new Error("CITY_REQUIRED");
   const url = new URL(`https://api.aladhan.com/v1/timingsByCity/${apiDate(date)}`);
   url.searchParams.set("city", city.trim());
@@ -43,7 +62,7 @@ export async function fetchPrayerTimes(
   url.searchParams.set("school", String(school));
   const response = await fetch(url.toString());
   if (!response.ok) throw new Error("PRAYER_API_UNAVAILABLE");
-  return parseTimings(await response.json());
+  return parseTimingsInfo(await response.json());
 }
 
 export async function fetchPrayerTimesByCoords(
@@ -53,6 +72,16 @@ export async function fetchPrayerTimesByCoords(
   school: number,
   date = new Date(),
 ): Promise<PrayerTimes> {
+  return (await fetchPrayerTimesByCoordsInfo(latitude, longitude, method, school, date)).times;
+}
+
+export async function fetchPrayerTimesByCoordsInfo(
+  latitude: number,
+  longitude: number,
+  method: number,
+  school: number,
+  date = new Date(),
+): Promise<PrayerTimesInfo> {
   const url = new URL(`https://api.aladhan.com/v1/timings/${apiDate(date)}`);
   url.searchParams.set("latitude", String(latitude));
   url.searchParams.set("longitude", String(longitude));
@@ -60,10 +89,10 @@ export async function fetchPrayerTimesByCoords(
   url.searchParams.set("school", String(school));
   const response = await fetch(url.toString());
   if (!response.ok) throw new Error("PRAYER_API_UNAVAILABLE");
-  return parseTimings(await response.json());
+  return parseTimingsInfo(await response.json());
 }
 
-export type PrayerDayTimes = { date: string; times: PrayerTimes };
+export type PrayerDayTimes = { date: string; times: PrayerTimes; timezone?: string };
 
 export async function fetchNextSevenDays(
   city: string,
@@ -75,9 +104,10 @@ export async function fetchNextSevenDays(
     Array.from({ length: 14 }, (_, i) => {
       const date = new Date();
       date.setDate(date.getDate() + i);
-      return fetchPrayerTimes(city, country, method, school, date).then((times) => ({
+      return fetchPrayerTimesInfo(city, country, method, school, date).then((info) => ({
         date: localDateKey(date),
-        times,
+        times: info.times,
+        timezone: info.timezone,
       }));
     }),
   );
@@ -93,8 +123,8 @@ export async function fetchNextSevenDaysByCoords(
     Array.from({ length: 14 }, (_, i) => {
       const date = new Date();
       date.setDate(date.getDate() + i);
-      return fetchPrayerTimesByCoords(latitude, longitude, method, school, date).then(
-        (times) => ({ date: localDateKey(date), times }),
+      return fetchPrayerTimesByCoordsInfo(latitude, longitude, method, school, date).then(
+        (info) => ({ date: localDateKey(date), times: info.times, timezone: info.timezone }),
       );
     }),
   );

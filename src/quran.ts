@@ -54,9 +54,27 @@ function cacheSet(key: string, value: string) {
 }
 
 async function fetchJson(url: string): Promise<any> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("QURAN_API_UNAVAILABLE");
-  return response.json();
+  // AlQuran Cloud et QuranEnc envoient Access-Control-Allow-Origin: *
+  // (vérifié le 27/12/2026, y compris avec Origin: null) : le fetch doit
+  // donc marcher depuis un fichier local ouvert dans un vrai navigateur.
+  // Mode CORS explicite, sans cookies, et un réessai en cas d'échec
+  // réseau transitoire. Si l'aperçu intégré d'une application bloque
+  // tout accès externe, aucun fetch ne peut passer : l'interface le dit.
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch(url, {
+        mode: "cors",
+        credentials: "omit",
+        cache: attempt === 0 ? "default" : "reload",
+      });
+      if (!response.ok) throw new Error("QURAN_API_UNAVAILABLE");
+      return await response.json();
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("QURAN_API_UNAVAILABLE");
 }
 
 /** Charge un hizb complet (1..60) : 4 quarts de hizb de l'édition uthmani. */
@@ -112,8 +130,10 @@ async function quranEncVerse(key: string, surah: number, ayah: number) {
 
 /** Détail d'un verset au tap : traductions FR/EN + notes + tafsir arabe.
  * Chaque source est indépendante : si l'une échoue, les autres s'affichent
- * quand même. On ne met en cache que si FR et EN sont présents et non vides,
- * pour ne jamais figer un détail vide (bug signalé : sens invisible au tap). */
+ * quand même, et l'interface signale l'échec partiel dans la langue
+ * concernée avec un bouton Réessayer. On ne met en cache que si FR, EN et
+ * le tafsir arabe sont tous présents et non vides, pour ne jamais figer
+ * un détail incomplet. */
 export async function fetchVerseDetail(
   surah: number,
   ayah: number,
@@ -123,7 +143,7 @@ export async function fetchVerseDetail(
   if (cached) {
     try {
       const parsed = JSON.parse(cached) as VerseDetail;
-      if (parsed.fr && parsed.en) return parsed;
+      if (parsed.fr && parsed.en && parsed.tafsirAr) return parsed;
     } catch {
       // recharge ci-dessous
     }
@@ -146,7 +166,7 @@ export async function fetchVerseDetail(
   if (!detail.fr && !detail.en && !detail.tafsirAr) {
     throw new Error("VERSE_DETAIL_UNAVAILABLE");
   }
-  if (detail.fr && detail.en) cacheSet(cacheKey, JSON.stringify(detail));
+  if (detail.fr && detail.en && detail.tafsirAr) cacheSet(cacheKey, JSON.stringify(detail));
   return detail;
 }
 
@@ -186,6 +206,31 @@ export async function fetchPage(page: number): Promise<QuranAyah[]> {
   return ayahs;
 }
 
+/** Verset déjà en cache local pour une page connue, sans réseau.
+ * Permet d'ouvrir la page d'abord (signets, index, reprise) sans exiger
+ * un fetchAyah qui échouerait hors ligne alors que la page est là. */
+export function cachedPageAyahs(page: number): QuranAyah[] | null {
+  const cached = cacheGet(PAGE_PREFIX + page);
+  if (!cached) return null;
+  try {
+    const parsed = JSON.parse(cached) as QuranAyah[];
+    return Array.isArray(parsed) && parsed.length ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Un verset précis (sourate:verset), texte uthmani, pour la navigation
+ * directe depuis la recherche, les signets et la reprise de lecture. */
+export async function fetchAyah(surah: number, ayah: number): Promise<QuranAyah> {
+  const json = await fetchJson(
+    `https://api.alquran.cloud/v1/ayah/${surah}:${ayah}/quran-uthmani`,
+  );
+  const a = json?.data;
+  if (!a?.number) throw new Error("QURAN_DATA_INVALID");
+  return mapAyah(a);
+}
+
 /** Première page de mushaf d'un hizb (1..60), pour la grille des 60 hizb. */
 export async function firstPageOfHizb(hizb: number): Promise<number> {
   const quarter = (hizb - 1) * 4 + 1;
@@ -206,9 +251,8 @@ export const JUZ_NAMES_AR = [
   "الجزء السادس والعشرون","الجزء السابع والعشرون","الجزء الثامن والعشرون","الجزء التاسع والعشرون","الجزء الثلاثون",
 ];
 
-export function toArabicDigits(n: number): string {
-  return String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
-}
+// Chiffres : occidentaux 1234567890 partout dans Rifq, même en mode arabe
+// (demande explicite de Reda le 27 décembre 2026), jamais 1234567890.
 
 export const QURAN_SOURCES = {
   arabic:

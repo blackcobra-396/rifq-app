@@ -46,7 +46,7 @@ const baseProphetRiddles: ProphetRiddle[] = [
     ["I called my people for 950 years.",
      "Allah commanded me to build a huge ship far from the sea, and people mocked me.",
      "The believers and the animals boarded with me, and the flood covered the disbelievers."],
-    ["دعوت قومي ٩٥٠ سنة.",
+    ["دعوت قومي 950 سنة.",
      "أمرني الله أن أصنع سفينة عظيمة بعيداً عن البحر، وكان الناس يسخرون مني.",
      "ركب معي المؤمنون والحيوانات، وغطى الطوفان الكافرين."],
     ["Nouh, l'un des cinq grands messagers. Son arche s'est posée sur le mont Al-Joudi.",

@@ -41,6 +41,12 @@ const copy = {
   },
 };
 
+const PRAYER_NAMES: Record<Lang, Record<PrayerName, string>> = {
+  fr: { Fajr: "Fajr", Dhuhr: "Dhuhr", Asr: "Asr", Maghrib: "Maghrib", Isha: "Isha" },
+  en: { Fajr: "Fajr", Dhuhr: "Dhuhr", Asr: "Asr", Maghrib: "Maghrib", Isha: "Isha" },
+  ar: { Fajr: "الفجر", Dhuhr: "الظهر", Asr: "العصر", Maghrib: "المغرب", Isha: "العشاء" },
+};
+
 export async function requestNotificationPermission() {
   if (!Capacitor.isNativePlatform()) {
     if ("Notification" in window) return (await Notification.requestPermission()) === "granted";
@@ -102,10 +108,52 @@ export async function sendTestNotification(lang: Lang, delayMs = 60000) {
   } else throw new Error("NOTIFICATION_PERMISSION");
 }
 
-function atTime(dateKey: string, time: string, offsetMinutes = 0) {
+function atTime(dateKey: string, time: string, offsetMinutes = 0, timezone = "") {
   const [y, m, d] = dateKey.split("-").map(Number);
   const [h, min] = time.split(":").map(Number);
-  return new Date(y, m - 1, d, h, min + offsetMinutes, 0, 0);
+  const deviceTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (!timezone || timezone === deviceTz) {
+    return new Date(y, m - 1, d, h, min + offsetMinutes, 0, 0);
+  }
+  // Horaire exprimé dans le fuseau de la ville (meta.timezone AlAdhan)
+  // alors que le téléphone est ailleurs : convertir l'heure murale de la
+  // ville en instant réel, pour que la notification sonne à la bonne
+  // heure absolue. Méthode Intl : deviner UTC, mesurer l'écart affiché
+  // dans le fuseau cible, corriger (une itération suffit hors bascule DST
+  // exactement à cette minute).
+  try {
+    const guess = Date.UTC(y, m - 1, d, h, min + offsetMinutes, 0);
+    const fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone, hour12: false,
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+    });
+    const parts: Record<string, number> = {};
+    for (const part of fmt.formatToParts(new Date(guess))) {
+      if (part.type !== "literal") parts[part.type] = Number(part.value);
+    }
+    const shownAsUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour % 24, parts.minute, parts.second);
+    return new Date(guess + (guess - shownAsUtc));
+  } catch {
+    return new Date(y, m - 1, d, h, min + offsetMinutes, 0, 0);
+  }
+}
+
+/** Annule toutes les notifications liées aux prières (rappels avant/après
+ * ids 2000-2299, adhan ids 3000-3299), sans toucher aux rappels quotidiens
+ * 1001-1003. À appeler quand on éteint un rappel, change de lieu ou de
+ * langue, même sans ville (mode GPS) ou si le rechargement échoue ensuite,
+ * pour ne jamais laisser sonner d'anciens horaires. */
+export async function cancelPrayerNotifications() {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await LocalNotifications.cancel({
+      notifications: [
+        ...Array.from({ length: 300 }, (_, i) => ({ id: 2000 + i })),
+        ...Array.from({ length: 300 }, (_, i) => ({ id: 3000 + i })),
+      ],
+    });
+  } catch { /* rien de programmé ou plugin indisponible */ }
 }
 
 async function ensureChannels() {
@@ -127,40 +175,37 @@ export async function schedulePrayerReminders(
   days: { date: string; times: PrayerTimes }[],
   reminders: RifqData["reminders"],
   adhan?: Record<PrayerName, boolean>,
+  timezone = "",
 ) {
   if (!Capacitor.isNativePlatform()) return;
   await ensureChannels();
-  const ids = [
-    ...Array.from({ length: 300 }, (_, i) => ({ id: 2000 + i })),
-    ...Array.from({ length: 300 }, (_, i) => ({ id: 3000 + i })),
-    { id: 1001 },
-    { id: 1002 },
-    { id: 1003 },
-  ];
-  await LocalNotifications.cancel({ notifications: ids });
+  await cancelPrayerNotifications();
+  await LocalNotifications.cancel({ notifications: [{ id: 1001 }, { id: 1002 }, { id: 1003 }] });
   const c = copy[lang];
   const notifications: any[] = [];
   let id = 2000;
   let adhanId = 3000;
-  for (const day of days) {
+  for (const day of days as { date: string; times: PrayerTimes; timezone?: string }[]) {
+    const tz = day.timezone || timezone;
     for (const [name, time] of Object.entries(day.times)) {
+      const localName = PRAYER_NAMES[lang][name as PrayerName] ?? name;
       if (reminders.beforePrayer) {
-        const at = atTime(day.date, time, -10);
+        const at = atTime(day.date, time, -10, tz);
         if (at.getTime() > Date.now())
-          notifications.push({ id: id++, title: c.title, body: `${name}: ${c.before}`, channelId: "rappels", schedule: { at, allowWhileIdle: true } });
+          notifications.push({ id: id++, title: c.title, body: `${localName}: ${c.before}`, channelId: "rappels", schedule: { at, allowWhileIdle: true } });
       }
       if (reminders.afterPrayer) {
-        const at = atTime(day.date, time, 5);
+        const at = atTime(day.date, time, 5, tz);
         if (at.getTime() > Date.now())
-          notifications.push({ id: id++, title: c.title, body: `${name}: ${c.after}`, channelId: "rappels", schedule: { at, allowWhileIdle: true } });
+          notifications.push({ id: id++, title: c.title, body: `${localName}: ${c.after}`, channelId: "rappels", schedule: { at, allowWhileIdle: true } });
       }
       if (adhan?.[name as PrayerName]) {
-        const at = atTime(day.date, time, 0);
+        const at = atTime(day.date, time, 0, tz);
         if (at.getTime() > Date.now())
           notifications.push({
             id: adhanId++,
             title: c.adhanTitle,
-            body: c.adhanBody(name, time),
+            body: c.adhanBody(localName, time),
             channelId: "adhan",
             schedule: { at, allowWhileIdle: true },
             extra: { kind: "adhan", prayer: name },
@@ -181,6 +226,9 @@ export async function scheduleDailyReminders(lang: Lang, morning: boolean, eveni
   if (!Capacitor.isNativePlatform()) return;
   await ensureChannels();
   const c = copy[lang];
+  // Sans lieu (ni ville ni GPS), les anciens rappels de prière/adhan ne
+  // doivent pas continuer à sonner : on les annule aussi.
+  await cancelPrayerNotifications();
   await LocalNotifications.cancel({ notifications: [{ id: 1001 }, { id: 1002 }, { id: 1003 }] });
   const notifications: any[] = [];
   if (morning)

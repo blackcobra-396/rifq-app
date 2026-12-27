@@ -13,6 +13,10 @@ Application mobile de suivi spirituel conçue pour encourager la régularité sa
 - Français, anglais et arabe avec direction RTL.
 - Horaires récupérés auprès de l'API AlAdhan à partir de la ville, du pays, de la méthode de calcul et de la règle Asr choisies.
 - Rappels locaux Android : adhkâr matin/soir, rappel en journée, 10 minutes avant et 5 minutes après chaque prière. Programmation sur les sept prochains jours après activation et récupération des horaires.
+- Coran complet en 60 hizb, mushaf de Médine 604 pages à feuilleter, sens du verset au toucher (traductions QuranEnc FR/EN, tafsir arabe al-Muyassar), catégorie « Connaître le Prophète ﷺ » sans aucune image de lui, jeux et quiz, programme Ramadan, boussole Qibla.
+- Calendrier hégirien : date islamique du jour et prochaines grandes dates (Ramadan, Aïd al-Fitr, Aïd al-Adha, Achoura, Mawlid, etc.), conversion Umm al-Qura calculée localement via `Intl` (`islamic-umalqura`), donc disponible hors ligne. Les dates religieuses dépendent de l'observation de la lune selon les pays et peuvent varier d'un jour, mention affichée dans l'application.
+- فهرس السور (index des sourates) : les 114 sourates avec numéro, nom arabe et dans la langue choisie, mention مكية / مدنية selon la classification reconnue majoritaire (86 mecquoises, 28 médinoises ; avis divergents pour quelques sourates, mention affichée), page de début dans le mushaf de Médine (604 pages), juz de début et nombre de versets. Toucher une sourate ouvre sa première page. Recherche dans l'index par nom ou numéro. Chiffres occidentaux 1234567890 partout dans Rifq, même en mode arabe (demande de Reda), jamais en chiffres arabes orientaux.
+- Signets Coran et reprise de lecture : marquer un verset depuis sa bulle, liste des signets, dernière page/verset lu mémorisé automatiquement, recherche rapide locale par nom de sourate (arabe, français, anglais, translittération), par numéro ou par référence `sourate:verset` (ex. `2:255`). Stockage local uniquement.
 
 ## Démarrer en local
 
@@ -161,3 +165,56 @@ choisie : français QuranEnc, anglais Saheeh International, arabe
 reprogrammés dans la nouvelle langue. Le texte arabe du Coran et des
 hadiths reste toujours affiché, pour ceux qui veulent le lire, avec la
 traduction complète à côté pour ceux qui ne parlent pas arabe.
+
+## Version web iPhone / ordinateur (fichier unique)
+
+```bash
+npm run build:web-single
+# sortie : dist-web-single/rifq-web.html
+# ou vers un autre chemin :
+node scripts/build-web-single.mjs ../../your_files/rifq-web/rifq-web.html
+```
+
+`vite.web-single.config.ts` (inlineDynamicImports, cssCodeSplit false,
+assetsInlineLimit énorme, base `./`) + `scripts/build-web-single.mjs`
+(inline JS/CSS, logo en data-URI, apple-touch-icon PNG 180 généré depuis
+`resources/icon.png.b64`, méta iOS `apple-mobile-web-app-capable` /
+status-bar / title dans `index.html`). Aucune dépendance ajoutée. Le
+fichier marche en `file://` et dans Safari ; internet reste requis pour
+les horaires (AlAdhan) et les pages du Coran non en cache. Sur le web, l'adhan prononcé ne sonne que page ouverte et
+téléphone déverrouillé, le GPS passe par `navigator.geolocation`, et les
+données de Safari et celles de l'icône écran d'accueil sont séparées.
+
+## Corrections audit A-Z du 27 décembre 2026
+
+- Android : permissions GPS (`ACCESS_COARSE/FINE_LOCATION`) et `VIBRATE`
+  ajoutées au manifeste généré ; `USE_EXACT_ALARM` et
+  `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` retirées (risque Play,
+  `SCHEDULE_EXACT_ALARM` conservée) ; `android/` et `dist-web-single/`
+  dans `.gitignore` pour protéger la CI.
+- Web GPS : `navigator.geolocation` direct hors natif (le plugin levait
+  « Not implemented on web »).
+- Rappels/adhan : annulation dédiée des ids 2000-3299 quand on éteint
+  avant/après prière, change de lieu/langue/méthode, y compris en mode
+  GPS sans ville ; horaires affichés effacés dès le changement.
+- Fuseau : `meta.timezone` AlAdhan détecté, avertissement si différent
+  du téléphone, notifications programmées dans le fuseau de la ville.
+- Coran : jetons de requête (dernière navigation gagnante), page connue
+  ouverte sans `fetchAyah` réseau, échec partiel du sens signalé dans la
+  langue affichée sans cache incomplet, swipe sans click parasite
+  (`touchcancel` géré), hizb demandé préservé, marqueur de quart au
+  premier verset de page, recherche « yasin », « sourate kahf »,
+  « kahf 10 » et chiffres orientaux en entrée convertis.
+- Adhan TTS : attente `voiceschanged`, avertissement si aucune voix
+  arabe, état remis à l'arrêt en fin/erreur.
+- Minuit : bascule de jour app ouverte et au retour au premier plan,
+  Fajr de demain annoncé après Isha si disponible.
+- Hégirien : jours calendaires locaux (DST sans doublon), formateur
+  `Intl` protégé.
+- Qibla : écouteurs retirés au démontage, cap absolu prioritaire.
+- Jeux : options mélangées dès la première partie, quiz du jour en jour
+  local avec réponse mémorisée par valeur stable, défi Ramadan famille
+  sans répétition sur 30 jours (pool élargi).
+- Divers : `html lang/dir` selon la langue, nom de prière localisé dans
+  les notifications, test notification web honnête (immédiat),
+  `saveData` protégé, logo bundlé en asset.

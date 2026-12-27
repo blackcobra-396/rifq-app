@@ -14,6 +14,23 @@ export interface RamadanPlan {
   anchorTarget: number;
   sessionsDone: boolean[];
 }
+// Signet Coran (stockage local uniquement).
+export interface QuranBookmark {
+  id: string;
+  surah: number;
+  ayah: number;
+  page: number;
+  surahNameAr: string;
+  surahNameEn: string;
+  createdAt: number;
+}
+// Dernière lecture Coran, pour reprendre où on s'était arrêté.
+export interface QuranLastRead {
+  surah: number;
+  ayah: number;
+  page: number;
+  updatedAt: number;
+}
 export interface RifqData {
   language: Lang;
   prayerDays: Record<string, PrayerDay>;
@@ -29,6 +46,7 @@ export interface RifqData {
   asrSchool: number;
   prayerTimes: PrayerTimes | null;
   prayerTimesDate: string;
+  prayerTimezone?: string; // fuseau de la ville (meta.timezone AlAdhan), "" si inconnu
   reminders: { morning: boolean; evening: boolean; beforePrayer: boolean; afterPrayer: boolean; daytime: boolean };
   // Adhan audible à l'heure exacte, activable prière par prière.
   adhan: Record<PrayerName, boolean>;
@@ -36,5 +54,7 @@ export interface RifqData {
   longitude: number | null;
   lastHizb: number;
   lastPage: number;
+  quranBookmarks: QuranBookmark[];
+  quranLastRead: QuranLastRead | null;
   ramadan: RamadanPlan;
 }

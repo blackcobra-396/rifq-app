@@ -84,9 +84,9 @@ const copy = {
     prayers: ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"],
   },
   ar: {
-    title: "🌙 برنامج رمضان — ختم القرآن في ٣٠ يوماً",
+    title: "🌙 برنامج رمضان — ختم القرآن في 30 يوماً",
     intro:
-      "٦٠٤ صفحات في ٣٠ يوماً برفق: نحو ٢٠ صفحة في اليوم، أي ٤ صفحات بعد كل صلاة. فاتك يوم؟ لا بأس، يُوزَّع الباقي بهدوء على الأيام المتبقية.",
+      "604 صفحات في 30 يوماً برفق: نحو 20 صفحة في اليوم، أي 4 صفحات بعد كل صلاة. فاتك يوم؟ لا بأس، يُوزَّع الباقي بهدوء على الأيام المتبقية.",
     startDay: "اليوم الأول",
     start: "بدء البرنامج",
     day: (d: number) => `اليوم ${d} / ${PLAN_DAYS}`,
@@ -109,7 +109,7 @@ const copy = {
     readMore: "قراءة الصفحة التالية",
     minusPage: "− صفحة",
     plusPage: "+ صفحة قُرئت",
-    reminder: "تذكير لطيف كل مساء (٢٠:٣٠)",
+    reminder: "تذكير لطيف كل مساء (20:30)",
     reminderDenied: "اسمح بالإشعارات لتفعيل التذكير.",
     reset: "إعادة بدء البرنامج",
     resetConfirm: "تأكيد التصفير؟",
@@ -243,7 +243,7 @@ export default function RamadanProgram({
           id: REMINDER_ID,
           title: c.title,
           body: lang === "ar"
-            ? "وقت قراءة اليوم برفق: نحو ٤ صفحات بعد كل صلاة."
+            ? "وقت قراءة اليوم برفق: نحو 4 صفحات بعد كل صلاة."
             : lang === "en"
               ? "Time for today's gentle reading: about 4 pages after each prayer."
               : "C'est le moment de la lecture du jour, en douceur : environ 4 pages après chaque prière.",

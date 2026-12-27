@@ -26,12 +26,16 @@ writeFileSync(
   join(res, "values", "ic_launcher_background.xml"),
   '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#141626</color>\n</resources>\n',
 );
-// Permissions notifications garanties dans le manifeste généré :
+// Permissions garanties dans le manifeste généré :
 // POST_NOTIFICATIONS (Android 13+), RECEIVE_BOOT_COMPLETED + WAKE_LOCK
-// (reprogrammation après redémarrage par le plugin), et alarmes exactes
-// SCHEDULE_EXACT_ALARM / USE_EXACT_ALARM pour l'adhan à l'heure exacte.
-// USE_EXACT_ALARM est réservée aux applications de réveil/calendrier :
-// Rifq est une application d'horaires de prière avec adhan, cas prévu.
+// (reprogrammation après redémarrage par le plugin), SCHEDULE_EXACT_ALARM
+// pour l'adhan à l'heure exacte (USE_EXACT_ALARM, réservée et risquée
+// côté Play, n'est pas demandée : SCHEDULE_EXACT_ALARM suffit avec
+// l'écran d'autorisation Android), ACCESS_COARSE/FINE_LOCATION pour le
+// GPS (horaires + Qibla, @capacitor/geolocation) et VIBRATE pour les
+// canaux de notification. REQUEST_IGNORE_BATTERY_OPTIMIZATIONS n'est pas
+// demandée (inutilisée, risque Play) : l'utilisateur règle la batterie
+// manuellement, comme expliqué dans les Réglages de l'application.
 import { readFileSync as _rf, writeFileSync as _wf, existsSync as _ex } from "node:fs";
 const manifest = join(process.cwd(), "android", "app", "src", "main", "AndroidManifest.xml");
 if (_ex(manifest)) {
@@ -41,9 +45,16 @@ if (_ex(manifest)) {
     "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.WAKE_LOCK",
     "android.permission.SCHEDULE_EXACT_ALARM",
+    "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.VIBRATE",
+  ];
+  for (const risky of [
     "android.permission.USE_EXACT_ALARM",
     "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
-  ];
+  ]) {
+    xml = xml.replace(new RegExp(`\\s*<uses-permission[^>]*${risky.replace(/\\./g, "\\\\.")}[^>]*/>`, "g"), "");
+  }
   for (const perm of perms) {
     if (!xml.includes(perm)) {
       xml = xml.replace("</manifest>", `    <uses-permission android:name="${perm}" />\n</manifest>`);
